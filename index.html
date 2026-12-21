@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pile Pareil</title>
+<meta name="description" content="Le jeu de soirée où tout le monde doit penser pareil, sans se parler. Sur vos téléphones, rien à installer.">
+<meta property="og:title" content="Pile Pareil">
+<meta property="og:description" content="Une phrase, une réponse… la même que les autres ? Rejoins la partie !">
+<meta name="theme-color" content="#FFF1DC">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="home" class="screen">
+  <div id="home-heads" class="lineup dance"></div>
+  <h1>Pile<br><span>Pareil</span></h1>
+  <p class="lead">Une phrase. Une réponse.<br>La même que les autres&nbsp;?</p>
+  <form id="home-form" class="stack" novalidate>
+    <label for="in-name">Ton prénom</label>
+    <input id="in-name" maxlength="14" autocomplete="given-name" enterkeyhint="done">
+    <div class="row">
+      <div class="grow"><label for="in-code">Code de la partie</label>
+      <input id="in-code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD"></div>
+      <button id="btn-join" class="btn">Rejoindre</button>
+    </div>
+    <p id="home-msg" class="msg" role="alert"></p>
+    <button type="button" id="btn-create" class="btn ghost">Créer une partie</button>
+  </form>
+  <button class="link" data-do="rules">Comment on joue ?</button>
+</main>
+
+<main id="lobby" class="screen" hidden>
+  <header class="bar"><button class="link" data-do="quit">Quitter</button><button class="link" data-do="rules">Règles</button></header>
+  <section class="invite card">
+    <div><p class="small">Code de la partie</p><p id="lobby-code" class="bigcode"></p>
+    <button class="btn small-btn" data-do="share">Inviter des amis</button></div>
+    <div id="qr"></div>
+  </section>
+  <h2>La bande</h2>
+  <ul id="players" class="players"></ul>
+  <div id="benched"></div>
+  <details id="opts"><summary>Réglages <span id="opts-sum"></span></summary>
+    <div class="stack">
+      <fieldset><legend>Nombre de phrases</legend><div id="o-rounds" class="seg"></div></fieldset>
+      <fieldset><legend>Temps pour répondre</legend><div id="o-timer" class="seg"></div></fieldset>
+      <fieldset id="o-pack"></fieldset>
+      <div><label for="o-custom">Vos phrases à vous (une par ligne)</label>
+      <textarea id="o-custom" rows="3" placeholder="Le plat préféré de Tonton Michel…&#10;Ce qu'on fait à Palavas…"></textarea>
+      <p class="small">Elles passent souvent en premier.</p></div>
+    </div>
+  </details>
+  <footer id="lobby-foot" class="foot"></footer>
+</main>
+
+<main id="game" class="screen" hidden>
+  <header id="g-top"></header>
+  <section id="g-prompt" aria-live="polite"></section>
+  <section id="g-main"></section>
+  <footer id="g-bar"></footer>
+</main>
+
+<dialog id="dlg"><div id="dlg-in"></div></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
