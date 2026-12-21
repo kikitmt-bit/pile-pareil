@@ -1,4 +1,5 @@
-"""Teste tout dans Chrome, sans toucher à Firebase : le moteur, puis une partie complète à 3 joueurs dans 3 onglets.
+"""Teste tout dans Chrome, sans toucher à Firebase : le moteur, puis une partie complète à 3 joueurs (mode Juge)
+et une partie complète à 4 joueurs (2 équipes), chaque joueur dans son onglet.
 Usage : python tests/test.py   (captures dans tests/captures/)"""
 import functools, http.server, sys, threading
 from pathlib import Path
@@ -18,120 +19,135 @@ URL = f"http://127.0.0.1:{srv.server_port}/"
 errors = []
 
 ENGINE = """async () => {
-  const E = await import('./js/engine.js'); const bad = []; const ok = (c, m) => { if (!c) bad.push(m); };
-  const yes = [['Banane','une banane'],['bananes','Banane !'],['Chocolat','chocolta'],['7','sept'],["L'eau",'eau'],['pomme de terre','Pommes de terre'],['Tour Eiffel','la tour eifel'],['Père Noël','pere noel'],['les chats','Chat']];
-  const no = [['vélo','bicyclette'],['chat','chien'],['mer','mère'],['rien','bien'],['Paris','Pâte'],['oui','non'],['lion','lien'],['rien','bien'],['lapin','sapin'],['poule','poulpe']];
+  const E = await import('./js/engine.js'), { PACKS } = await import('./js/prompts.js'); const bad = []; const ok = (c, m) => { if (!c) bad.push(m); };
+  const yes = [['Banane','une banane'],['bananes','Banane !'],['Chocolat','chocolta'],['7','sept'],["L'eau",'eau'],['pomme de terre','Pommes de terre'],
+    ['Tour Eiffel','la tour eifel'],['Père Noël','pere noel'],['les chats','Chat'],['2 €','deux euros'],['20h','20 heures'],['vingt','20'],['1,20 €','1.20'],['dix-sept','17'],['Chien !','chien']];
+  const no = [['vélo','bicyclette'],['chat','chien'],['mer','mère'],['rien','bien'],['lapin','sapin'],['poule','poulpe'],['2','3'],['1 euro','1 an et 1 euro de plus'],['oui','non']];
   for (const [a, b] of yes) ok(E.same(a, b), `devrait aller ensemble : ${a} / ${b}`);
   for (const [a, b] of no) ok(!E.same(a, b), `ne devrait pas aller ensemble : ${a} / ${b}`);
-  const P = E.pool({ piment: true });
-  ok(new Set(P.map(E.norm)).size === P.length, 'phrase en double');
-  ok(P.every((p) => p.length < 70 && /…$/.test(p)), 'phrase mal formée');
-  ok(!P.some((p) => /mouton|brebis|agneau|troupeau/i.test(p)), 'pas de moutons');
-  ok(E.points([['a','b','c']]).pts === 6, 'unanimité doublée');
-  ok(E.points([['a','b'],['c']]).pts === 2, 'paire');
-  ok(E.points([['a'],['b'],['c']]).pts === 0, 'personne');
-  // 500 parties au hasard, avec des tentatives de triche
-  for (let n = 0; n < 500; n++) {
-    const st = E.newRoom(), on = new Set(['a', 'b', 'c', 'd']), env = { host: 'a', now: 0, rand: Math.random, online: (u) => on.has(u) };
+  const all = Object.values(PACKS).flat();
+  ok(new Set(all.map(E.norm)).size === all.length, 'phrase en double : ' + all.filter((p, i) => all.map(E.norm).indexOf(E.norm(p)) !== i).join(' | '));
+  ok(all.every((p) => p.length < 80 && (/___/.test(p) || /\\?$/.test(p))), 'phrase sans trou : ' + all.filter((p) => !/___/.test(p) && !/\\?$/.test(p)).join(' | '));
+  ok(!all.some((p) => /mouton|brebis|agneau|troupeau|berger/i.test(p)), 'pas de moutons');
+  const stat = { teams: 0, trio: 0, turbo: 0, joker: 0, cartes: 0 };
+  for (let n = 0; n < 400; n++) {
+    const N = n % 2 ? 3 : 4 + (n % 6), ids = 'abcdefghi'.slice(0, N).split(''), on = new Set(ids);
+    const st = E.newRoom(), env = { host: 'a', now: 0, rand: Math.random, online: (u) => on.has(u) };
     const go = (u, a) => E.apply(st, env, u, a);
-    go('a', { t: 'hi' }); go('b', { t: 'hi' });
+    ids.slice(0, 2).forEach((u) => go(u, { t: 'hi' }));
     ok(!go('a', { t: 'start' }), 'lancée à 2');
-    go('c', { t: 'hi' }); if (n % 2) go('d', { t: 'hi' });
-    ok(!go('b', { t: 'start' }), 'lancée par un autre');
-    go('a', { t: 'opts', rounds: 5 });
-    ok(go('a', { t: 'start' }), 'lancement'); ok(st.ids.length === (n % 2 ? 4 : 3), 'joueurs');
-    const prompts = new Set();
+    ids.slice(2).forEach((u) => go(u, { t: 'hi' }));
+    if (n % 5 === 0) go('a', { t: 'opts', choose: true });
+    if (N > 3 && E.startProblem(st, env.online)) go('a', { t: 'mix' });
+    ok(!E.startProblem(st, env.online), `équipes de départ (${N})`);
+    ok(!go('b', { t: 'start' }), 'lancée par un autre'); ok(go('a', { t: 'start' }), 'lancement');
+    ok(st.mode === (N === 3 ? 'trio' : 'teams'), 'mode'); stat[st.mode]++;
+    env.host = 'arbitre'; // l'arbitre n'est plus un joueur : les tests de triche ne profitent pas de ses droits
+    if (st.mode === 'teams') ok(st.tm.every((t) => t.m.length >= 2 && t.m.length <= 3), 'taille des équipes');
     let k = 0;
-    while (st.phase !== 'end' && k++ < 50) {
-      prompts.add(st.prompt);
-      ok(!go('z', { t: 'answer', rid: st.rid, text: 'x' }), 'inconnu répond');
-      ok(!go('a', { t: 'answer', rid: 'vieux', text: 'x' }), 'ancienne phrase');
-      ok(!go('a', { t: 'next', rid: st.rid }), 'suivante trop tôt');
-      for (const u of st.ids) { ok(go(u, { t: 'answer', rid: st.rid, text: ['chat', 'Chats', 'chien', 'lapin'][Math.floor(Math.random() * 4)] }), 'réponse'); if (u !== st.ids.at(-1)) ok(st.phase === 'write', 'révélé trop tôt'); }
-      ok(st.phase === 'reveal', 'pas révélé'); ok(Object.keys(st.ans).length === st.ids.length, 'réponses perdues');
-      const tot = st.groups.reduce((s, g) => s + g.length, 0); ok(tot === st.ids.length, 'bandes');
-      if (st.groups.length > 1) { const before = st.groups.length; go('b', { t: 'pick', rid: st.rid, u: st.groups[0][0] }); go('c', { t: 'pick', rid: st.rid, u: st.groups[1][0] }); ok(st.groups.length === before - 1, 'réunion');
-        go('b', { t: 'split', rid: st.rid, u: st.groups[0][0] }); ok(st.groups.length === before, 'séparation'); }
-      const rid = st.rid; ok(go('c', { t: 'next', rid }), 'suivante'); ok(!go('b', { t: 'next', rid }), 'double suivante');
+    while (st.phase !== 'end' && k++ < 2000) {
+      ok(!st.answering.some((u) => st.readers.includes(u)), 'lecteur qui répond');
+      if (st.phase === 'choose') { ok(!go(st.answering[0], { t: 'choose', rid: st.rid, i: 0 }), 'mauvais choix'); ok(go(st.readers[0], { t: 'choose', rid: st.rid, i: 2 }), 'choix'); continue; }
+      if (st.phase === 'write') {
+        ok(!go(st.readers[0], { t: 'answer', rid: st.rid, text: 'x' }), 'le lecteur répond');
+        if (st.mode === 'teams' && st.tm[st.turn].pts && !st.card.turbo && Math.random() < 0.2) { const p = st.tm[st.turn].pts; ok(go(st.answering[0], { t: 'joker', rid: st.rid, letter: 'c' }), 'joker'); ok(st.tm[st.turn].pts === p - 1, 'joker payé'); stat.joker++; }
+        const same = Math.random() < 0.65, txt = st.answering.map((u, i) => same ? ['chat', 'Chats', 'un chat'][i % 3] : ['chat', 'chien', 'lapin'][i % 3]);
+        st.answering.forEach((u, i) => go(u, { t: 'answer', rid: st.rid, text: txt[i] }));
+        ok(st.phase === 'reveal', 'pas révélé'); ok(st.ok === same, 'verdict');
+        continue;
+      }
+      if (st.phase === 'reveal') {
+        if (st.autoAt) { stat.turbo++; env.now = st.autoAt; ok(E.tick(st, env), 'turbo suivant'); continue; }
+        stat.cartes++;
+        if (!st.ok) { ok(!go(st.answering[0], { t: 'bank', rid: st.rid }), 'encaisser un raté'); ok(go(st.readers[0], { t: 'next', rid: st.rid }), 'suivant'); continue; }
+        ok(!go(st.readers[0], { t: 'bank', rid: st.rid }), "l'adversaire encaisse");
+        const t = st.turn, before = st.mode === 'trio' ? st.tm[t].pen + st.won : st.tm[t].pts + st.pot;
+        if (Math.random() < 0.6) { ok(go(st.answering[1], { t: 'bank', rid: st.rid }), 'encaisser'); ok((st.mode === 'trio' ? st.tm[t].pen : st.tm[t].pts) === before, 'points encaissés'); }
+        else ok(go(st.answering[0], { t: 'more', rid: st.rid }), 'tenter');
+      }
     }
-    ok(st.phase === 'end' && st.round === 5 && st.hist.length === 5, 'fin'); ok(prompts.size === 5, 'phrase répétée');
-    ok(st.score <= st.max * 2 && st.base <= st.max && st.base <= st.score, 'score');
+    ok(st.phase === 'end', 'partie sans fin');
+    ok(st.mode === 'trio' ? st.tm[st.win].pen >= E.PENALTIES : st.tm[st.win].pts >= st.opts.goal, 'gagnant');
+    ok(st.tm.every((t) => t.pts >= 0 && t.pen >= 0), 'points négatifs');
   }
   // un joueur qui part : on n'attend pas les absents
-  const st = E.newRoom(), on = new Set(['a', 'b', 'c']), env = { host: 'a', now: 0, rand: Math.random, online: (u) => on.has(u) };
-  ['a', 'b', 'c'].forEach((u) => E.apply(st, env, u, { t: 'hi' })); E.apply(st, env, 'a', { t: 'start' });
-  on.delete('c'); E.apply(st, env, 'a', { t: 'answer', rid: st.rid, text: 'x' }); E.apply(st, env, 'b', { t: 'answer', rid: st.rid, text: 'x' });
+  const st = E.newRoom(), on = new Set('abcd'.split('')), env = { host: 'a', now: 0, rand: Math.random, online: (u) => on.has(u) };
+  'abcd'.split('').forEach((u) => E.apply(st, env, u, { t: 'hi' })); E.apply(st, env, 'a', { t: 'start' });
+  st.answering = st.tm[st.turn].m; on.delete(st.answering[1]); E.apply(st, env, st.answering[0], { t: 'answer', rid: st.rid, text: 'x' });
   ok(st.phase === 'reveal', 'attend un absent');
-  return { bad: [...new Set(bad)], phrases: P.length };
+  return { bad: [...new Set(bad)], phrases: Object.fromEntries(Object.entries(PACKS).map(([k, v]) => [k, v.length])), stat };
 }"""
 
 with sync_playwright() as p:
     br = p.chromium.launch(channel="chrome")
-    c = br.new_context(viewport={"width": 390, "height": 760}, device_scale_factor=2, has_touch=True)
 
-    def player(n, room=None):
-        pg = c.new_page(); pg.set_default_timeout(10000)
+    def player(c, n, room=None):
+        pg = c.new_page(); pg.set_default_timeout(12000)
         pg.on("pageerror", lambda e: errors.append(f"{n}: {e}"))
         pg.on("console", lambda m: errors.append(f"{n}: {m.text}") if m.type == "error" and "fonts.g" not in m.text else None)
         pg.on("dialog", lambda d: d.accept())
         pg.goto(URL + f"?local={n}&rapide" + (f"&r={room}" if room else ""))
         return pg
-    def join(n, room):
-        pg = player(n, room); pg.fill("#in-name", n); pg.click("#btn-join"); pg.wait_for_selector("#lobby:not([hidden])"); return pg
-    def shot(pg, n): pg.wait_for_timeout(1800); pg.screenshot(path=str(OUT / f"{n}.png"), full_page=True)
-    def answer(pg, t): pg.fill("#ans-in", t); pg.click("#ans-form .btn")
+    def table(names, shotname):
+        c = br.new_context(viewport={"width": 390, "height": 760}, device_scale_factor=2, has_touch=True)
+        a = player(c, names[0]); a.fill("#in-name", names[0]); a.click("#btn-create"); a.wait_for_selector("#lobby:not([hidden])")
+        code = a.text_content("#lobby-code"); pages = {names[0]: a}
+        for n in names[1:]:
+            pg = player(c, n, code); pg.fill("#in-name", n); pg.click("#btn-join"); pg.wait_for_selector("#lobby:not([hidden])"); pages[n] = pg
+        a.wait_for_function(f"document.querySelectorAll('#players li:not(.empty)').length === {len(names)}")
+        a.click("#opts summary"); a.click("[data-goal='5']"); a.wait_for_selector("[data-goal='5'][aria-pressed=true]")
+        shot(a, f"{shotname}-salon")
+        return c, code, pages
+    def shot(pg, n): pg.wait_for_timeout(1200); pg.screenshot(path=str(OUT / f"{n}.png"), full_page=True)
 
-    a = player("Alice"); r = a.evaluate(ENGINE); print("moteur :", r); assert not r["bad"], r["bad"]
-    shot(a, "1-accueil")
-    a.fill("#in-name", "Alice"); a.click("#btn-create"); a.wait_for_selector("#lobby:not([hidden])")
-    code = a.text_content("#lobby-code"); print("code de la partie :", code)
-    b = join("Bob", code); ch = join("Chloé", code)
-    a.wait_for_function("document.querySelectorAll('#players li:not(.empty)').length === 3")
-    a.click("#opts summary"); a.click("[data-rounds='5']"); a.wait_for_selector("[data-rounds='5'][aria-pressed=true]")
-    shot(a, "2-salon")
-    assert b.is_disabled("#lobby-foot .btn") if b.query_selector("#lobby-foot .btn") else True
-    a.click("[data-do=start]")
-    for pg in (a, b, ch): pg.wait_for_selector("#ans-in")
-    shot(b, "3-ecrire")
+    def play_game(pages, label, plan):
+        """Joue jusqu'à la fin. plan(i) -> (pareil ?, action après réussite)."""
+        a = list(pages.values())[0]
+        a.click("[data-do=start]")
+        i = 0; shots = set()
+        while True:
+            # attendre que quelqu'un puisse écrire, ou la fin
+            for _ in range(200):
+                if any(pg.query_selector(".final") for pg in pages.values()): break
+                writers = [pg for pg in pages.values() if pg.query_selector("#ans-in")]
+                if writers: break
+                a.wait_for_timeout(100)
+            if any(pg.query_selector(".final") for pg in pages.values()): break
+            same, after = plan(i)
+            prompt = writers[0].text_content(".prompt p"); turbo = "Turbo" in (writers[0].text_content(".val") or "")
+            if "write" not in shots: shot(writers[0], f"{label}-ecrire"); shots.add("write")
+            for k, pg in enumerate(writers):
+                pg.fill("#ans-in", "chat" if same or turbo else ["chat", "chien", "lapin"][k % 3]); pg.click("#ans-form .btn")
+            w = writers[0]
+            w.wait_for_selector(".verdict")
+            ok = "ok" in w.get_attribute(".verdict", "class")
+            if "reveal" not in shots and ok: shot(w, f"{label}-pareil"); shots.add("reveal")
+            if "fail" not in shots and not ok: shot(w, f"{label}-rate"); shots.add("fail")
+            print(f"  carte {i + 1} « {prompt} » : {'pareil' if ok else 'raté'}{' (turbo)' if turbo else ''}")
+            if not ok: w.click("[data-do=next]")
+            else:
+                w.wait_for_function("document.querySelector('[data-do=bank]') || !document.querySelector('.verdict')")
+                if w.query_selector("[data-do=bank]"):
+                    if "decide" not in shots: shot(w, f"{label}-decider"); shots.add("decide")
+                    w.click(f"[data-do={after}]")
+            w.wait_for_function("!document.querySelector('.verdict')", timeout=15000)
+            i += 1
+            assert i < 80, "partie trop longue"
+        fin = a.text_content(".final h2"); print(f"  fin : {fin}")
+        for pg in pages.values(): assert pg.text_content(".final h2") == fin
+        shot(a, f"{label}-fin")
 
-    rounds = [
-        ({"Alice": "Banane", "Bob": "une banane", "Chloé": "bananes"}, None, 6),          # tout le monde pareil
-        ({"Alice": "vélo", "Bob": "bicyclette", "Chloé": "chat"}, ("vélo", "bicyclette"), 2),  # réunies à la main
-        ({"Alice": "pizza", "Bob": "chocolat", "Chloé": "Chocolta"}, None, 2),           # petite faute
-        ({"Alice": "rouge", "Bob": "bleu", "Chloé": "vert"}, None, 0),                   # personne
-        ({"Alice": "Père Noël", "Bob": "pere noel", "Chloé": "Le père Noël"}, None, 6),
-    ]
-    total = 0
-    pages = {"Alice": a, "Bob": b, "Chloé": ch}
-    for i, (ans, merge, pts) in enumerate(rounds):
-        a.wait_for_selector("#ans-in"); prompt = a.text_content(".prompt")
-        for n, pg in pages.items():
-            pg.wait_for_selector("#ans-in"); answer(pg, ans[n])
-            if n != "Chloé": pg.wait_for_selector("[data-do=edit]")
-        if i == 1:  # Bob change d'avis avant la révélation ? Non : tout le monde a répondu, c'est révélé
-            pass
-        for pg in pages.values(): pg.wait_for_selector(".groups")
-        if merge:
-            b.click(f".bubble:has-text('{merge[0]}')"); b.wait_for_selector(".grp.sel")
-            ch.click(f".bubble:has-text('{merge[1]}')"); a.wait_for_function("document.querySelectorAll('.grp').length === 2")
-            shot(a, "5-reunies")
-        got = int(a.text_content(".gain-total").split()[0].lstrip("+"))
-        print(f"phrase {i + 1} : « {prompt} » → {ans} : +{got}")
-        assert got == pts, (got, pts)
-        total += got
-        if i == 0: shot(ch, "4-pile-pareil")
-        if i == 2: shot(a, "6-revelation")
-        (b if i % 2 else ch).click("[data-do=next]")
-        if i == 2:  # Alice (l'hôte) ferme son onglet : Bob ou Chloé prennent le relais, puis elle revient
-            a.close(); b.wait_for_selector("#ans-in"); b.wait_for_timeout(6000)
-            a = player("Alice", code); a.wait_for_selector("#game:not([hidden])"); pages["Alice"] = a
-            print("Alice est revenue après avoir fermé son onglet")
-    for pg in pages.values(): pg.wait_for_selector(".final")
-    pct = a.text_content(".final .pct"); print("fin :", pct, "—", a.text_content(".final h2"), "| total", total)
-    assert pct.strip() == "67 %", pct
-    assert a.text_content(".pts b") == str(total)
-    shot(a, "7-fin")
-    ch.click("[data-do=close]") if ch.is_visible("#dlg [data-do=close]") else None
+    a = br.new_page(); a.goto(URL + "?local=Moteur"); r = a.evaluate(ENGINE); print("moteur :", r); assert not r["bad"], r["bad"]; a.close()
+
+    print("Partie à 3 (le Juge) :")
+    c, code, pages = table(["Alice", "Bob", "Chloé"], "trio")
+    play_game(pages, "trio", lambda i: (i % 3 != 2, "more" if i % 4 == 0 else "bank"))
+    c.close()
+
+    print("Partie à 4 (2 équipes) :")
+    c, code, pages = table(["Alice", "Bob", "Chloé", "David"], "equipes")
+    play_game(pages, "equipes", lambda i: (i % 3 != 1, "more" if i % 5 == 0 else "bank"))
+    c.close()
     br.close()
 
 srv.shutdown()

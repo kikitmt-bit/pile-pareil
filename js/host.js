@@ -20,7 +20,7 @@ export function makeHost(net, code, getMembers, botDelay = 2500) {
     if (!active) return;
     for (const u of Object.keys(getMembers())) if (!unsub[u]) unsub[u] = net.listenAct(code, u, (a) => { acts[u] = a; run(u); });
     // quelqu'un qui part pendant l'écriture : on n'attend plus que les présents
-    if (st && st.phase === "write" && st.ids.some((u) => st.sealed[u]) && st.ids.filter(online).every((u) => st.sealed[u])) { E.apply(st, env(), net.uid, { t: "reveal", rid: st.rid }); write(); }
+    if (st && st.phase === "write" && Object.keys(st.sealed).length && E.waitingFor(st, env()).every((u) => st.sealed[u])) { E.apply(st, env(), net.uid, { t: "reveal", rid: st.rid }); write(); }
   }
   function stop() { active = false; st = null; Object.values(unsub).forEach((f) => f()); for (const u in unsub) delete unsub[u]; }
 
@@ -47,10 +47,10 @@ export function makeHost(net, code, getMembers, botDelay = 2500) {
     }
     if (!active) return;
     const e = env();
-    if (E.timeUp(st, e)) return write();
+    if (E.tick(st, e)) return write();
     const m = E.botMove(st, e); // joueurs de test : ils prennent le temps de réfléchir
     if (!m) { botFor = ""; return; }
-    const k = `${st.rid}:${m.u}`;
+    const k = `${st.rid}:${st.phase}:${m.u}`;
     if (k !== botFor) { botFor = k; botAt = t + botDelay * (0.6 + Math.random()); return; }
     if (t < botAt) return;
     botFor = "";

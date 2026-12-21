@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pile Pareil</title>
-<meta name="description" content="Le jeu de soirée où tout le monde doit penser pareil, sans se parler. Sur vos téléphones, rien à installer.">
+<meta name="description" content="Le jeu de soirée en équipes où il faut donner la même réponse que ses coéquipiers, sans se parler. Sur vos téléphones, rien à installer.">
 <meta property="og:title" content="Pile Pareil">
 <meta property="og:description" content="Une phrase, une réponse… la même que les autres ? Rejoins la partie !">
 <meta name="theme-color" content="#FFF1DC">
@@ -20,7 +20,7 @@
 <main id="home" class="screen">
   <div id="home-heads" class="lineup dance"></div>
   <h1>Pile<br><span>Pareil</span></h1>
-  <p class="lead">Une phrase. Une réponse.<br>La même que les autres&nbsp;?</p>
+  <p class="lead">Une phrase à finir.<br>Toute l'équipe doit dire pareil&nbsp;!</p>
   <form id="home-form" class="stack" novalidate>
     <label for="in-name">Ton prénom</label>
     <input id="in-name" maxlength="14" autocomplete="given-name" enterkeyhint="done">
@@ -42,16 +42,15 @@
     <button class="btn small-btn" data-do="share">Inviter des amis</button></div>
     <div id="qr"></div>
   </section>
-  <h2>La bande</h2>
-  <ul id="players" class="players"></ul>
+  <div id="players"></div>
   <div id="benched"></div>
   <details id="opts"><summary>Réglages <span id="opts-sum"></span></summary>
     <div class="stack">
-      <fieldset><legend>Nombre de phrases</legend><div id="o-rounds" class="seg"></div></fieldset>
+      <fieldset><legend>Pour gagner</legend><div id="o-goal" class="seg"></div></fieldset>
       <fieldset><legend>Temps pour répondre</legend><div id="o-timer" class="seg"></div></fieldset>
       <fieldset id="o-pack"></fieldset>
       <div><label for="o-custom">Vos phrases à vous (une par ligne)</label>
-      <textarea id="o-custom" rows="3" placeholder="Le plat préféré de Tonton Michel…&#10;Ce qu'on fait à Palavas…"></textarea>
+      <textarea id="o-custom" rows="3" placeholder="Le plat préféré de Tonton Gérard : ___&#10;Les vacances à Palavas, c'est ___"></textarea>
       <p class="small">Elles passent souvent en premier.</p></div>
     </div>
   </details>
@@ -60,6 +59,7 @@
 
 <main id="game" class="screen" hidden>
   <header id="g-top"></header>
+  <p id="g-turn"></p>
   <section id="g-prompt" aria-live="polite"></section>
   <section id="g-main"></section>
   <footer id="g-bar"></footer>
