@@ -1,23 +1,35 @@
-// Les règles du jeu, sans affichage ni réseau. Seul le téléphone de l'hôte (l'arbitre) exécute apply().
+// Les règles du jeu, sans affichage ni réseau. Seul l'appareil de l'hôte (l'arbitre) exécute apply().
 //
-// À 4 joueurs et plus : 2 ou 3 équipes de 2 ou 3 joueurs jouent chacune leur tour. L'équipe suivante lit la phrase ;
-// tous les joueurs de l'équipe qui joue écrivent une réponse en secret. Tous pareil : la carte est gagnée, et l'équipe
-// encaisse ou tente une carte de plus (si elle rate, elle perd tout ce qu'elle a gagné pendant ce tour). Pas pareil :
-// la carte est perdue et la main passe. Première équipe à 7 points.
-// À 3 joueurs : un Juge lit, les deux autres répondent. Pareil : le Juge prend la carte en pénalité (les deux peuvent
-// tenter d'en ajouter une, au risque de tout annuler). Le premier à 5 pénalités perd.
+// À 4 et plus : 2 à 4 équipes jouent chacune leur tour. L'équipe suivante lit la phrase, et ceux qui jouent doivent donner
+// la même réponse : à voix haute après « 1, 2, 3 », ou en l'écrivant chacun sur son téléphone. Tous pareil : la carte est
+// gagnée, et l'équipe encaisse ou tente la suivante (dont on voit déjà la valeur). Raté : elle perd les cartes du tour.
+// Première équipe à 7 points. À 3 : un Juge lit, et prend une pénalité quand les deux autres disent pareil ; 5 et il perd.
+// À 2 : ensemble, le plus de points possible avant trois ratés. Sans téléphone (solo) : un seul écran pour tout le monde.
 import { PACKS } from "./prompts.js";
 
-export const GAME = "pile-pareil";
-export const VERSION = 2;
-export const MIN = 3, MAX = 9, PENALTIES = 5, TURBO_S = 15;
+export const GAME = "pile-pareil", VERSION = 3;
+export const MAX = 12, TEAM_MAX = 4, PENALTIES = 5, LIVES = 3, FLASH_S = 45, COUNT_MS = 3600;
 export const GOALS = [5, 7, 10], TIMERS = [0, 30, 60];
 export const TEAMS = [
-  { name: "Les Cornichons", c: "#7CC242" },
-  { name: "Les Chouquettes", c: "#FF6B57" },
-  { name: "Les Myrtilles", c: "#7B61FF" },
+  { name: "Les Rayures", c: "#FF7DB4", pat: "stripes" },
+  { name: "Les Petits Pois", c: "#5CCB7A", pat: "dots" },
+  { name: "Les Zigzags", c: "#A78BFA", pat: "zigzag" },
+  { name: "Les Carreaux", c: "#4FC3E8", pat: "checks" },
 ];
-const VALUE = { n1: 1, n2: 2, n3: 3, piment: 2, custom: 2, turbo: 1 };
+
+// ---------- lire une phrase ---------- genre : txt (à écrire), num (chiffre), who (un joueur), pick (des boutons)
+export function parse(raw) {
+  let t = String(raw ?? "").replace(/^\^/, ""), k = "txt", o = null;
+  if (t[0] === "#") { k = "num"; t = t.slice(1); if (/:$/.test(t)) t += " ___"; }
+  else if (t[0] === "@") { k = "who"; t = t.slice(1); }
+  const m = t.match(/^(.*\S)\s*\[([^\]]+)\]$/);
+  if (m) { k = "pick"; t = m[1]; o = m[2].split("|").map((x) => x.trim()); }
+  else if (k === "txt" && /\?$/.test(t)) {
+    const two = t.replace(/\s*\?$/, "").split(" ou ");
+    if (two.length === 2 && two.every((x) => x.length <= 28)) { k = "pick"; o = two.map((x) => x[0].toUpperCase() + x.slice(1)); }
+  }
+  return { t, k, o };
+}
 
 // ---------- comparer deux réponses ----------
 export const norm = (s) => String(s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/gi, "oe").replace(/æ/gi, "ae").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -27,40 +39,42 @@ Object.assign(NUM, { 30: "trente", 40: "quarante", 50: "cinquante", 60: "soixant
 const WORDNUM = Object.fromEntries(Object.entries(NUM).map(([n, w]) => [w, n]));
 // unités qu'on oublie dans une réponse chiffrée : « 2 € », « deux euros » et « 2 » vont ensemble
 const UNITS = new Set("euro euros e centime centimes fois an ans heure heures h minute minutes min mn seconde secondes jour jours semaine semaines degre degres kilo kilos kg km metre metres litre litres verre verres enfant enfants pourcent".split(" "));
+// le même mot, en court et en long
+const SHORT = { television: "tele", refrigerateur: "frigo", frigidaire: "frigo", cinema: "cine", restaurant: "resto", ordinateur: "ordi", photographie: "photo", appartement: "appart", football: "foot", basketball: "basket", handball: "hand", velociraptor: "raptor", motocyclette: "moto", automobile: "auto", professeur: "prof", mathematique: "math", nounours: "ourson", pates: "pate", mac: "macdo", mcdo: "macdo", mcdonald: "macdo", macdonald: "macdo", ok: "daccord" };
 // « Les Chats ! », « un chat » et « chat » donnent la même clé : sans articles, sans accents, sans pluriel, sans espaces.
 export function answerKey(s) {
-  let w = norm(s.replace(/(\d)[,.](\d)/g, "$1 $2").replace(/%/g, " pourcent").replace(/(\d)([a-z€])/gi, "$1 $2")).split(" ").filter(Boolean);
+  let w = norm(String(s ?? "").replace(/(\d)[,.](\d)/g, "$1 $2").replace(/%/g, " pourcent").replace(/(\d)([a-z€])/gi, "$1 $2")).split(" ").filter(Boolean);
   w = w.join(" ").replace(/\b(dix|soixante|quatre vingt|quatre vingts) (sept|huit|neuf|dix)\b/g, (_, a, b) => a.replace(/ /g, "") + b).replace(/\bquatre vingts?\b/g, "quatrevingt").split(" ");
   w = w.map((x) => (WORDNUM[x] ? NUM[WORDNUM[x]] : NUM[x] || x)); // 20 et « vingt » donnent la même chose
   if (w.some((x) => WORDNUM[x] || /^\d+$/.test(x))) w = w.filter((x) => !UNITS.has(x));
   const kept = w.filter((x) => !STOP.has(x));
   if (kept.length) w = kept;
-  return w.map((x) => (x.length > 3 ? x.replace(/(s|x)$/, "") : x)).join("");
+  return w.map((x) => (x.length > 3 ? x.replace(/(s|x)$/, "") : x)).map((x) => SHORT[x] || x).join("");
 }
-function lev(a, b) { // distance d'édition, une inversion de deux lettres compte pour une faute
+// Nombre de fautes entre deux mots. Dans un mot court, une lettre remplacée compte double : « château » n'est pas « chapeau ».
+function lev(a, b, sub) {
   if (Math.abs(a.length - b.length) > 2) return 9;
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
   for (let j = 1; j <= b.length; j++) d[0][j] = j;
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
-    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : sub));
     if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
   }
   return d[a.length][b.length];
 }
-// Même réponse : même clé, ou une faute de frappe pour les mots d'au moins 6 lettres (deux à partir de 10),
-// en gardant la première lettre : « lapin » et « sapin » restent différents.
+// Même réponse : même clé, ou une faute de frappe à partir de 6 lettres (deux à partir de 10), en gardant la première lettre.
 export function same(x, y) {
   const a = answerKey(x), b = answerKey(y);
   if (!a || !b) return false;
   if (a === b) return true;
   const m = Math.min(a.length, b.length), tol = m >= 10 ? 2 : m >= 6 ? 1 : 0;
-  return tol > 0 && a[0] === b[0] && lev(a, b) <= tol;
+  return tol > 0 && a[0] === b[0] && !/\d/.test(a + b) && lev(a, b, m < 8 ? 2 : 1) <= tol;
 }
 export const allSame = (list) => list.length > 1 && list.every((t) => same(list[0], t));
 
 // ---------- état de la salle ----------
 export function newRoom() {
-  return { game: GAME, v: VERSION, seq: 0, phase: "lobby", seats: [], bots: {}, team: {}, opts: { goal: 7, timer: 0, piment: false, choose: false, custom: [] }, used: [], done: {}, games: [] };
+  return { game: GAME, v: VERSION, seq: 0, phase: "lobby", seats: [], bots: {}, team: {}, opts: { goal: 7, timer: 0, voice: true, kids: false, piment: false, choose: false, custom: [] }, used: "", done: {}, games: [] };
 }
 export function shuffle(a, rand = Math.random) {
   a = [...a];
@@ -68,38 +82,36 @@ export function shuffle(a, rand = Math.random) {
   return a;
 }
 export const isBot = (st, u) => !!(st.bots && st.bots[u]);
-export const playing = (st) => ["choose", "write", "reveal"].includes(st.phase);
+export const playing = (st) => ["choose", "play", "reveal"].includes(st.phase);
 export const seated = (st, online) => (st.seats || []).filter((u) => isBot(st, u) || online(u)).slice(0, MAX);
-// Les équipes du salon : [[joueurs de l'équipe 0], [équipe 1], [équipe 2]]
-export const lobbyTeams = (st, online) => { const t = [[], [], []]; for (const u of seated(st, online)) t[st.team[u] ?? 0].push(u); return t; };
+export const lobbyTeams = (st, online) => { const t = TEAMS.map(() => []); for (const u of seated(st, online)) t[st.team[u] ?? 0].push(u); return t; };
+export const wanted = (n) => (n >= 10 ? 4 : n >= 7 ? 3 : 2); // combien d'équipes pour n joueurs
 
 export function startProblem(st, online) {
   const n = seated(st, online).length;
-  if (n < MIN) return `Il faut au moins ${MIN} joueurs (vous êtes ${n})`;
-  if (n === 3) return null; // le mode à 3 se fait sans équipes
+  if (n < 2) return "Il faut au moins 2 joueurs";
+  if (n < 4) return null; // à 2 et à 3, pas d'équipes
   const t = lobbyTeams(st, online).filter((x) => x.length);
   if (t.length < 2) return "Il faut au moins 2 équipes";
-  if (t.some((x) => x.length < 2)) return "2 joueurs au moins par équipe";
-  if (t.some((x) => x.length > 3)) return "3 joueurs au plus par équipe";
+  if (t.some((x) => x.length < 2)) return "Il faut 2 joueurs au moins par équipe";
+  if (t.some((x) => x.length > TEAM_MAX)) return `${TEAM_MAX} joueurs au plus par équipe`;
   return null;
 }
-// Répartit les joueurs au hasard : 2 équipes jusqu'à 6 joueurs, 3 au-delà.
-function mix(st, online, rand) {
-  const all = shuffle(seated(st, online), rand), k = all.length > 6 ? 3 : 2;
-  all.forEach((u, i) => (st.team[u] = i % k));
-}
-// Un nouveau venu va dans l'équipe la moins nombreuse (la 3e n'ouvre qu'à partir de 7 joueurs).
+// Un nouveau venu va dans l'équipe la moins nombreuse. S'il se retrouve seul (une équipe de plus vient de se créer), un joueur le rejoint.
 function place(st, online, u) {
-  const t = lobbyTeams(st, online).map((x) => x.filter((v) => v !== u).length), k = t[2] || t[0] + t[1] >= 6 ? 3 : 2;
+  const l = lobbyTeams(st, online).map((x) => x.filter((v) => v !== u)), t = l.map((x) => x.length), n = t.reduce((a, b) => a + b, 0) + 1;
+  const k = Math.max(wanted(n), ...t.map((x, i) => (x ? i + 1 : 0)));
   let best = 0;
   for (let i = 1; i < k; i++) if (t[i] < t[best]) best = i;
   st.team[u] = best;
+  const big = t.indexOf(Math.max(...t));
+  if (!t[best] && n > 4 && t[big] > 2) st.team[l[big].at(-1)] = best;
 }
 
 export function cleanCustom(text) {
   const seen = new Set();
   return String(text).split(/\n+/).map((p) => p.replace(/\s+/g, " ").trim().slice(0, 80)).filter((p) => p && !seen.has(norm(p)) && seen.add(norm(p)))
-    .map((p) => p.replace(/_{2,}|…$/g, "___")).map((p) => (/___|\?$/.test(p) ? p : p + " : ___")).slice(0, 60);
+    .map((p) => p.replace(/_{2,}|…$/g, "___")).map((p) => (/___|\?$|\]$|^#/.test(p) ? p : p.replace(/\s*:$/, "") + " : ___")).slice(0, 60);
 }
 const cleanAnswer = (t) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, 30);
 // Les réponses ne sont pas lisibles à l'œil nu dans l'état partagé avant la révélation.
@@ -107,209 +119,261 @@ export const seal = (t) => [...encodeURIComponent(t)].reverse().join("");
 export const unseal = (s) => { try { return decodeURIComponent([...s].reverse().join("")); } catch { return ""; } };
 
 // ---------- les cartes ----------
-const packs = (opts) => ({ n1: PACKS.n1, n2: PACKS.n2, n3: PACKS.n3, turbo: PACKS.turbo, ...(opts.piment ? { piment: PACKS.piment } : {}), custom: opts.custom || [] });
-// Une phrase pas encore vue dans cette salle, prise dans les paquets donnés ; elle vaut 1, 2 ou 3 points selon sa difficulté.
-function drawFrom(st, rand, names) {
-  const P = packs(st.opts), seen = new Set(st.used.map(norm));
-  let all = names.flatMap((n) => (P[n] || []).map((p) => ({ p, v: VALUE[n] })));
-  if (!all.length) all = P.n1.map((p) => ({ p, v: 1 }));
-  let fresh = all.filter((x) => !seen.has(norm(x.p)));
-  if (!fresh.length) { st.used = st.used.filter((p) => !all.some((x) => norm(x.p) === norm(p))); fresh = all; }
-  const x = fresh[Math.floor(rand() * fresh.length)];
-  st.used = [...st.used, x.p].slice(-600);
-  return x;
+// Les phrases déjà vues sont gardées en tout petit (3 signes chacune) pour ne pas alourdir le réseau.
+export const mark = (p) => { let h = 7; for (const c of norm(p)) h = (h * 31 + c.charCodeAt(0)) % 46656; return h.toString(36).padStart(3, "0"); };
+const seen = (st, p) => { const m = mark(p); for (let i = 0; i < st.used.length; i += 3) if (st.used.startsWith(m, i)) return true; return false; };
+function pack(st, name) {
+  const o = st.opts;
+  if (name === "custom") return o.custom || [];
+  let l = PACKS[name];
+  if (name === "n2" && o.piment && !o.kids) l = [...l, ...PACKS.piment, ...PACKS.piment]; // deux fois : pour qu'on en voie
+  if (o.kids) l = l.filter((p) => p[0] !== "^");
+  if (st.solo) l = l.filter((p) => p[0] !== "@" || !st.duo); // tout le monde est là, « Qui ici… » marche aussi sans téléphone
+  return l;
 }
-// Une carte : 3 phrases du même niveau (1, 2 ou 3 points) ; le hasard dit laquelle on lit.
-// Parfois une carte Turbo : 4 expressions à finir d'affilée, 15 secondes chacune, 1 point.
-function drawCard(st, rand) {
-  const P = packs(st.opts), seen = new Set(st.used.map(norm)), r = rand();
-  if (r < 0.12) {
-    const list = [0, 1, 2, 3].map(() => drawFrom(st, rand, ["turbo"]).p);
-    return { turbo: list, k: 0, p: list[0], v: 1 };
-  }
-  const mine = P.custom.filter((p) => !seen.has(norm(p))).length;
-  const lv = mine >= 3 && rand() < 0.35 ? ["custom"] : r < 0.47 ? ["n1"] : r < 0.79 ? ["n2"].concat(P.piment ? ["piment"] : []) : ["n3"];
-  const themes = [0, 1, 2].map(() => drawFrom(st, rand, lv));
-  const pick = Math.floor(rand() * 3);
-  return { themes: themes.map((x) => x.p), pick, p: themes[pick].p, v: themes[0].v };
+function drawFrom(st, rand, name, avoid = []) {
+  const all = pack(st, name).filter((p) => !avoid.includes(p));
+  let fresh = all.filter((p) => !seen(st, p));
+  if (!fresh.length) { const gone = new Set(all.map(mark)); st.used = (st.used.match(/.../g) || []).filter((m) => !gone.has(m)).join(""); fresh = all; }
+  return fresh[Math.floor(rand() * fresh.length)];
 }
+const see = (st, p) => { if (!seen(st, p)) st.used = (st.used + mark(p)).slice(-2400); };
+// Une carte est tirée un coup d'avance : on voit donc le dos de la suivante (sa valeur) avant de décider de tenter.
+function drawCard(st, rand, first) {
+  const r = rand(), v = first || r < 0.36 ? 1 : r < 0.66 ? 2 : r < 0.84 ? 3 : 0, sym = Math.floor(rand() * 3), list = [];
+  if (!v) { while (list.length < 4) { const p = drawFrom(st, rand, "flash", list); list.push(p); see(st, p); } return { v: 1, flash: true, sym, list }; }
+  const mine = (st.opts.custom || []).filter((p) => !seen(st, p)).length;
+  for (let i = 0; i < (st.opts.choose ? 3 : 1); i++) list.push(v === 2 && mine > i && rand() < 0.5 ? drawFrom(st, rand, "custom", list) : drawFrom(st, rand, "n" + v, list));
+  if (!st.opts.choose) see(st, list[0]);
+  return { v, sym, list, pick: 0 };
+}
+export const need = (st) => (st.card.flash ? 4 : 1);
+export const phrase = (st, k = st.k || 0) => parse(st.card.flash ? st.card.list[k] : st.card.list[st.card.pick]);
 
 // ---------- déroulement ----------
-const T = (st) => st.tm.length;
-// qui répond et qui lit pour ce tour
+export const sum = (a) => a.reduce((x, y) => x + y, 0);
+export const isBoss = (st, env, u) => env.boss(u);
+// ce qui est en jeu ce tour-ci : des points, ou des pénalités à 3
+export const stake = (st) => { const w = [...st.won, ...(st.phase === "reveal" && st.ok ? [st.card.v] : [])]; return st.mode === "trio" ? w.length : sum(w); };
+export const canJoker = (st) => st.phase === "play" && st.mode === "teams" && !st.hint && !st.go && !st.card.flash && phrase(st).k === "txt" && st.tm[st.turn].cards.length > 0;
+
 function roles(st) {
-  if (st.mode === "trio") {
-    st.readers = [st.tm[st.turn].m[0]];
-    st.answering = st.tm.filter((_, i) => i !== st.turn).map((t) => t.m[0]);
-    return;
-  }
-  const team = st.tm[st.turn], small = Math.min(...st.tm.map((t) => t.m.length));
-  st.answering = [...team.m];
-  if (team.m.length > small) { // équipe plus nombreuse : un joueur se repose, chacun son tour
-    team.rest = ((team.rest ?? -1) + 1) % team.m.length;
-    st.answering.splice(team.rest, 1);
-  }
-  st.readers = st.tm[(st.turn + 1) % T(st)].m;
+  if (st.mode === "duo") { st.readers = []; st.answering = [...st.tm[0].m]; return; }
+  if (st.solo) { st.readers = []; st.answering = []; return; }
+  if (st.mode === "trio") { st.readers = [...st.tm[st.turn].m]; st.answering = st.tm.filter((_, i) => i !== st.turn).map((t) => t.m[0]); return; }
+  const team = st.tm[st.turn], n = Math.min(3, ...st.tm.map((t) => t.m.length)); // équipes inégales : autant de réponses partout, chacun se repose à son tour
+  team.from = ((team.from ?? -1) + 1) % team.m.length;
+  st.answering = team.m.length > n ? team.m.map((_, i) => team.m[(team.from + i) % team.m.length]).slice(0, n) : [...team.m];
+  st.readers = [...st.tm[(st.turn + 1) % st.tm.length].m];
 }
-function newTurn(st, env) {
-  Object.assign(st, { pot: 0, won: 0 });
-  roles(st);
-  newCard(st, env);
-}
+function newTurn(st, env) { st.won = []; newCard(st, env); }
 function newCard(st, env) {
-  Object.assign(st, { sealed: {}, ans: null, ok: null, hint: null, autoAt: 0, rid: Math.floor(env.rand() * 1e9).toString(36) });
-  st.card = drawCard(st, env.rand);
-  if (st.opts.choose && st.card.themes) { st.phase = "choose"; st.deadline = 0; return; } // variante : l'équipe qui lit choisit la phrase de la carte
-  write(st, env);
+  roles(st);
+  Object.assign(st, { sealed: {}, ans: null, ok: null, good: 0, grant: [], hint: null, go: 0, k: 0, deadline: 0, rid: Math.floor(env.rand() * 1e9).toString(36) });
+  st.card = st.next || drawCard(st, env.rand, true);
+  st.next = drawCard(st, env.rand);
+  if (st.card.list.length === 3) { st.phase = "choose"; return; }
+  play(st, env);
 }
-function write(st, env) {
-  st.phase = "write";
-  st.deadline = st.card.turbo ? env.now + TURBO_S * 1000 : st.opts.timer ? env.now + st.opts.timer * 1000 : 0;
+function play(st, env) {
+  st.phase = "play";
+  st.deadline = st.voice ? 0 : st.card.flash ? env.now + FLASH_S * 1000 : st.opts.timer ? env.now + st.opts.timer * 1000 : 0;
 }
-// on n'attend pas un joueur parti
-export const waitingFor = (st, env) => st.answering.filter((u) => isBot(st, u) || env.online(u) || st.sealed[u]);
+const here = (st, env, u) => isBot(st, u) || env.online(u);
+const filled = (st, u) => (st.sealed[u] || []).length >= need(st);
+export const waitingFor = (st, env) => st.answering.filter((u) => here(st, env, u) || filled(st, u)); // on n'attend pas un absent
+
+function verdict(st, ok) {
+  st.ok = ok; st.phase = "reveal"; st.deadline = 0;
+  st.log = [...(st.log || []), { p: st.card.flash ? st.card.list : [st.card.list[st.card.pick]], v: st.card.v, t: st.turn, ok, good: st.good, u: st.answering, a: st.voice ? null : st.answering.map((u) => st.ans[u]) }].slice(-40);
+}
+function matches(st) { // combien de phrases de suite sont pareilles
+  let g = 0;
+  while (g < need(st) && (st.grant.includes(g) || allSame(st.who.map((u) => st.ans[u][g] || "")))) g++;
+  return g;
+}
 function reveal(st, env) {
-  st.ans = {};
-  for (const u of st.answering) if (st.sealed[u]) st.ans[u] = unseal(st.sealed[u]);
-  st.sealed = {}; st.deadline = 0; st.phase = "reveal";
-  const need = waitingFor(st, env);
-  st.ok = need.length >= 2 && need.every((u) => st.ans[u]) && allSame(need.map((u) => st.ans[u]));
-  st.log = [...(st.log || []), { p: st.card.turbo ? `Turbo ${st.card.k + 1}/4 : ${st.card.p}` : st.card.p, t: st.turn, ok: st.ok, a: st.answering.map((u) => st.ans[u] || "—") }].slice(-40);
-  if (!st.ok) { st.lost = st.mode === "trio" ? st.won : st.pot; st.pot = 0; st.won = 0; return; }
-  if (st.card.turbo && st.card.k < 3) { st.autoAt = env.now + 2500; return; } // phrase suivante de la carte Turbo
-  st.pot += st.card.v; st.won++;
+  const w = waitingFor(st, env);
+  st.ans = Object.fromEntries(st.answering.map((u) => [u, (st.sealed[u] || []).map(unseal)]));
+  st.who = w.length > 1 ? w : st.answering; st.sealed = {}; st.good = matches(st);
+  verdict(st, st.good === need(st));
 }
-function passTurn(st, env) {
-  st.turn = (st.turn + 1) % T(st);
-  newTurn(st, env);
-}
+function passTurn(st, env) { st.turn = (st.turn + 1) % st.tm.length; newTurn(st, env); }
 function finish(st, i) {
   Object.assign(st, { phase: "end", deadline: 0, win: i });
-  st.games = [...(st.games || []), { mode: st.mode, win: st.mode === "trio" ? st.tm[i].n : st.tm[i].n }].slice(-20);
-}
-// L'équipe garde ce qu'elle a gagné (à 3 : le Juge prend ses pénalités).
-function bank(st, env) {
-  const t = st.tm[st.turn];
-  if (st.mode === "trio") { t.pen += st.won; if (t.pen >= PENALTIES) return finish(st, st.turn); }
-  else { t.pts += st.pot; if (t.pts >= st.opts.goal) return finish(st, st.turn); }
-  passTurn(st, env);
+  st.games = [...(st.games || []), { mode: st.mode, win: st.tm[i].n }].slice(-20);
 }
 
-// Applique une action d'un joueur. Renvoie true si elle est acceptée.  env : { host, now, rand, online(uid) }
+// Applique une action. Renvoie true si elle est acceptée.  env : { boss(uid), tv(uid), now, rand, online(uid) }
 export function apply(st, env, uid, a) {
-  const isHost = uid === env.host, inGame = playing(st) && st.tm.some((t) => t.m.includes(uid));
-  const answering = playing(st) && st.answering.includes(uid);
+  const boss = env.boss(uid), tv = env.tv(uid), on = playing(st), nobody = (l) => !l.some((u) => !isBot(st, u) && env.online(u));
+  const mayPlay = on && (st.answering.includes(uid) || tv || (boss && nobody(st.answering))); // l'équipe qui joue
+  const mayBet = mayPlay || (on && st.mode === "teams" && st.tm[st.turn].m.includes(uid)); // encaisser ou tenter : toute l'équipe, même celui qui se repose
+  const mayJudge = on && (tv || (st.mode === "duo" ? st.answering : st.readers).includes(uid) || (boss && nobody(st.readers))); // celle qui lit
+  const now = a.rid === st.rid;
   switch (a.t) {
     case "hi":
-      if (st.seats.includes(uid)) return false;
+      if (tv || st.seats.includes(uid)) return false;
       st.seats.push(uid);
-      if (!playing(st)) place(st, env.online, uid);
+      place(st, env.online, uid);
       return true;
-    case "seat": // changer d'équipe dans le salon
-      if (playing(st) || ![0, 1, 2].includes(a.team) || !st.seats.includes(uid)) return false;
+    case "seat":
+      if (on || !TEAMS[a.team] || !st.seats.includes(uid)) return false;
       st.team[uid] = a.team;
       return true;
-    case "mix":
-      if (!isHost || playing(st)) return false;
-      mix(st, env.online, env.rand);
+    case "mix": { // le tirage au sort des équipes
+      const all = shuffle(seated(st, env.online), env.rand), k = wanted(all.length), off = Math.floor(env.rand() * k);
+      if (!boss || on || all.length < 4) return false;
+      all.forEach((u, i) => (st.team[u] = (i + off) % k));
+      st.order = all; st.draw = a.id || 1;
       return true;
+    }
     case "opts":
-      if (!isHost || playing(st)) return false;
+      if (!boss || on) return false;
       if (GOALS.includes(a.goal)) st.opts.goal = a.goal;
       if (TIMERS.includes(a.timer)) st.opts.timer = a.timer;
-      if (typeof a.piment === "boolean") st.opts.piment = a.piment;
-      if (typeof a.choose === "boolean") st.opts.choose = a.choose;
+      for (const k of ["voice", "kids", "piment", "choose"]) if (typeof a[k] === "boolean") st.opts[k] = a[k];
+      if (a.kids) st.opts.piment = false; if (a.piment) st.opts.kids = false;
       if (typeof a.custom === "string") st.opts.custom = cleanCustom(a.custom);
       return true;
-    case "bots": { // un joueur de test de plus, pour essayer seul
-      if (!isHost || playing(st) || seated(st, env.online).length >= MAX) return false;
+    case "bots": {
+      if (!boss || on || seated(st, env.online).length >= MAX) return false;
       const free = BOT_NAMES.filter((x) => !Object.values(st.bots).includes(x)), u = "bot-" + Math.floor(env.rand() * 1e9).toString(36);
       st.bots[u] = free[0] || "Robot"; st.seats.push(u); place(st, env.online, u);
       return true;
     }
     case "nobots":
-      if (!isHost || playing(st)) return false;
+      if (!boss || on) return false;
       st.seats = st.seats.filter((u) => !isBot(st, u)); st.bots = {};
       return true;
     case "start": {
-      if (!isHost || playing(st) || startProblem(st, env.online)) return false;
-      const all = seated(st, env.online);
-      if (all.length === 3) { st.mode = "trio"; st.tm = all.map((u) => ({ n: u, m: [u], pts: 0, pen: 0 })); }
-      else { st.mode = "teams"; st.tm = lobbyTeams(st, env.online).map((m, n) => ({ n, m, pts: 0, pen: 0 })).filter((t) => t.m.length); }
-      Object.assign(st, { turn: Math.floor(env.rand() * st.tm.length), log: [], win: null, lost: 0 });
+      const solo = tv && a.solo >= 1 && a.solo <= TEAMS.length ? Math.floor(a.solo) : 0; // sans téléphone : juste un nombre d'équipes
+      if (!boss || on || (!solo && startProblem(st, env.online))) return false;
+      const all = seated(st, env.online), T = (n, m) => ({ n, m, pts: 0, pen: 0, cards: [], best: 0 });
+      st.solo = !!solo; st.duo = solo === 1;
+      if (solo) { st.mode = solo === 1 ? "duo" : "teams"; st.tm = Array.from({ length: solo }, (_, i) => T(i, [])); }
+      else if (all.length === 2) { st.mode = "duo"; st.tm = [T(0, all)]; }
+      else if (all.length === 3) { st.mode = "trio"; st.tm = shuffle(all, env.rand).map((u) => T(u, [u])); }
+      else { st.mode = "teams"; st.tm = lobbyTeams(st, env.online).map((m, n) => T(n, m)).filter((t) => t.m.length); }
+      st.voice = !!solo || (st.opts.voice && !all.some((u) => isBot(st, u))); // un joueur de test ne sait pas parler
+      Object.assign(st, { gid: Math.floor(env.rand() * 1e9).toString(36), turn: Math.floor(env.rand() * st.tm.length), log: [], win: null, lives: LIVES, miss: null, next: null, say: null });
       newTurn(st, env);
       return true;
     }
     case "lobby":
-      if (!isHost || st.phase === "lobby") return false;
+      if (!boss || st.phase === "lobby") return false;
       Object.assign(st, { phase: "lobby", deadline: 0, sealed: {} });
       return true;
     case "choose":
-      if (st.phase !== "choose" || a.rid !== st.rid || !(st.readers.includes(uid) || isHost) || ![0, 1, 2].includes(a.i)) return false;
-      st.card.pick = a.i; st.card.p = st.card.themes[a.i];
-      write(st, env);
+      if (st.phase !== "choose" || !now || !mayJudge || ![0, 1, 2].includes(a.i)) return false;
+      st.card.pick = a.i; see(st, st.card.list[a.i]);
+      play(st, env);
       return true;
-    case "answer": {
-      const t = cleanAnswer(a.text);
-      if (st.phase !== "write" || a.rid !== st.rid || !answering || !t) return false;
-      st.sealed[uid] = seal(t);
-      if (waitingFor(st, env).every((u) => st.sealed[u])) reveal(st, env);
-      return true;
-    }
-    case "joker": { // on sacrifie un point déjà gagné pour annoncer la première lettre de sa réponse
-      const l = String(a.letter || "").trim().toUpperCase();
-      if (st.phase !== "write" || a.rid !== st.rid || !answering || st.mode !== "teams" || st.hint || st.card.turbo || st.tm[st.turn].pts < 1 || !/^[\p{L}\p{N}]$/u.test(l)) return false;
-      st.tm[st.turn].pts--; st.hint = { u: uid, l };
+    case "answer": { // à l'écrit ; pour une carte Éclair, on renvoie à chaque fois toutes ses réponses, dans l'ordre (rien ne se perd en route)
+      const l = (Array.isArray(a.list) ? a.list : []).slice(0, 4).map(cleanAnswer);
+      if (st.phase !== "play" || st.voice || !now || !st.answering.includes(uid) || !l.length || l.some((t) => !t) || l.length > need(st)) return false;
+      if (l.length < (st.sealed[uid] || []).length) return false;
+      st.sealed[uid] = l.map(seal);
+      if (waitingFor(st, env).every((u) => filled(st, u))) reveal(st, env);
       return true;
     }
-    case "reveal": // l'hôte n'attend plus les retardataires
-      if (st.phase !== "write" || a.rid !== st.rid || !isHost || !Object.keys(st.sealed).length) return false;
+    case "go": // à voix haute : « 1, 2, 3 » sur tous les écrans
+      if (st.phase !== "play" || !st.voice || !now || st.go || st.card.flash || !(mayPlay || mayJudge)) return false;
+      st.go = env.now + COUNT_MS;
+      return true;
+    case "judge": // à voix haute : l'équipe qui lit dit si c'était pareil
+      if (st.phase !== "play" || !st.voice || !now || !mayJudge || (!st.card.flash && !st.go) || (st.card.flash && a.k !== st.k)) return false;
+      if (a.ok) { st.good++; if (st.card.flash && st.k < 3) { st.k++; return true; } }
+      verdict(st, !!a.ok);
+      return true;
+    case "fix": { // on corrige : l'équipe qui lit accorde une réponse presque pareille, ou s'est trompée de bouton
+      if (st.phase !== "reveal" || !now || !mayJudge) return false;
+      const l = st.log[st.log.length - 1];
+      if (st.voice) { st.ok = !st.ok; st.good = st.ok ? need(st) : 0; }
+      else { if (st.ok || !st.who.every((u) => st.ans[u][st.good])) return false; st.grant.push(st.good); st.good = matches(st); st.ok = st.good === need(st); }
+      l.ok = st.ok; l.good = st.good;
+      return true;
+    }
+    case "joker": { // une carte déjà encaissée contre la première lettre de sa réponse ; interdit sur les choix et les chiffres
+      const l = String(a.letter || "").trim().toUpperCase(), t = st.tm && st.tm[st.turn];
+      if (!now || !mayPlay || !canJoker(st) || (!st.voice && !/^\p{L}$/u.test(l))) return false;
+      t.cards.sort((x, y) => x - y); t.cards.shift(); t.pts = sum(t.cards);
+      st.hint = { u: uid, l: st.voice ? "" : l };
+      return true;
+    }
+    case "reveal": // on n'attend plus les retardataires
+      if (st.phase !== "play" || st.voice || !now || !boss || !Object.keys(st.sealed).length) return false;
       reveal(st, env);
       return true;
-    case "bank":
-      if (st.phase !== "reveal" || a.rid !== st.rid || !st.ok || st.autoAt || !(answering || isHost)) return false;
-      bank(st, env);
+    case "bank": {
+      if (st.phase !== "reveal" || !now || !st.ok || st.mode === "duo" || !mayBet) return false;
+      const t = st.tm[st.turn]; st.won.push(st.card.v); t.best = Math.max(t.best, st.won.length);
+      if (st.mode === "trio") { t.pen += st.won.length; if (t.pen >= PENALTIES) return finish(st, st.turn), true; }
+      else { t.cards.push(...st.won); t.pts = sum(t.cards); if (t.pts >= st.opts.goal) return finish(st, st.turn), true; }
+      passTurn(st, env);
       return true;
-    case "more": // tenter une carte de plus
-      if (st.phase !== "reveal" || a.rid !== st.rid || !st.ok || st.autoAt || !(answering || isHost)) return false;
+    }
+    case "more": // tenter la carte suivante
+      if (st.phase !== "reveal" || !now || !st.ok || !mayBet) return false;
+      if (st.mode === "duo") { const t = st.tm[0]; t.cards.push(st.card.v); t.pts = sum(t.cards); st.won.push(st.card.v); t.best = Math.max(t.best, st.won.length); }
+      else st.won.push(st.card.v);
       newCard(st, env);
       return true;
-    case "next": // carte ratée : la main passe
-      if (st.phase !== "reveal" || a.rid !== st.rid || st.ok || !(inGame || isHost)) return false;
+    case "next": // carte ratée
+      if (st.phase !== "reveal" || !now || st.ok || !(mayPlay || mayJudge || boss)) return false;
+      if (st.mode === "duo") { st.lives--; st.won = []; if (st.lives <= 0) return finish(st, 0), true; newCard(st, env); return true; }
+      if (st.won.length && stake(st) > (st.miss ? st.miss.n : 0)) st.miss = { t: st.turn, n: stake(st) };
       passTurn(st, env);
+      return true;
+    case "say": // la parlote : une petite bulle au-dessus de sa tête
+      if (!on || ![0, 1, 2, 3].includes(a.e) || !st.tm.some((t) => t.m.includes(uid))) return false;
+      st.say = { id: a.id || env.now, u: uid, e: a.e, a: st.answering.includes(uid) };
       return true;
   }
   return false;
 }
 
-// Ce que l'arbitre fait tout seul avec le temps : fin du chrono, phrase suivante d'une carte Turbo.
+// Ce que l'arbitre fait tout seul : la fin du chrono.
 export function tick(st, env) {
-  if (st.phase === "write" && st.deadline && env.now >= st.deadline) { reveal(st, env); return true; }
-  if (st.phase === "reveal" && st.autoAt && env.now >= st.autoAt) {
-    st.card.k++; st.card.p = st.card.turbo[st.card.k];
-    Object.assign(st, { sealed: {}, ans: null, ok: null, autoAt: 0, rid: Math.floor(env.rand() * 1e9).toString(36) });
-    write(st, env);
-    return true;
-  }
+  if (st.phase === "play" && st.deadline && env.now >= st.deadline + 700) { reveal(st, env); return true; }
   return false;
+}
+
+// Le palmarès de fin : les deux joueurs les plus d'accord, la plus belle série, le raté le plus cher.
+export function awards(st) {
+  const out = [], pair = {};
+  for (const l of st.log || []) if (l.a) for (let i = 0; i < l.u.length; i++) for (let j = i + 1; j < l.u.length; j++) {
+    const p = (pair[[l.u[i], l.u[j]].sort().join("|")] ??= [0, 0]);
+    l.p.forEach((_, k) => { if (l.a[i][k] && l.a[j][k]) { p[1]++; if (same(l.a[i][k], l.a[j][k])) p[0]++; } });
+  }
+  const best = Object.entries(pair).filter(([, [g, n]]) => n >= 3 && g >= 2).sort((x, y) => y[1][0] / y[1][1] - x[1][0] / x[1][1] || y[1][0] - x[1][0])[0];
+  if (best && Object.keys(pair).length > 1) out.push({ id: "twins", u: best[0].split("|"), g: best[1][0], n: best[1][1] });
+  const s = st.tm.map((t, i) => [t.best, i]).sort((x, y) => y[0] - x[0])[0];
+  if (s[0] >= 2) out.push({ id: "serie", t: s[1], n: s[0] });
+  if (st.miss) out.push({ id: "miss", t: st.miss.t, n: st.miss.n });
+  return out;
 }
 
 // ---------- joueurs de test ----------
-export const BOT_NAMES = ["Robert le Robot", "Bip-Bip", "Gégé 3000", "Mme Michu", "Le Grille-Pain", "Ordi-Nathalie", "Bidule", "R2-Dédé", "Zigouigoui"];
+export const BOT_NAMES = ["Robert le Robot", "Bip-Bip", "Gégé 3000", "Mme Michu", "Le Grille-Pain", "Ordi-Nathalie", "Bidule", "R2-Dédé", "Zigouigoui", "Turbo Mémé", "Puce"];
 const BOT_WORDS = ["chocolat", "un chat", "la mer", "maman", "pizza", "Paris"];
 const human = (st, env, list) => list.some((u) => !isBot(st, u) && env.online(u));
-// Le coup qu'un joueur de test doit jouer maintenant, ou null.
+// Le coup qu'un joueur de test doit jouer maintenant, ou null. Il copie souvent son coéquipier, pour que la partie avance.
 export function botMove(st, env) {
   if (st.phase === "choose") { const u = st.readers.find((x) => isBot(st, x)); return u && !human(st, env, st.readers) ? { u, a: { t: "choose", rid: st.rid, i: Math.floor(env.rand() * 3) } } : null; }
-  if (st.phase === "write") {
-    const u = st.answering.find((x) => isBot(st, x) && !st.sealed[x]);
-    if (!u) return null;
-    const h = [...st.card.p].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 997, 7);
-    return { u, a: { t: "answer", rid: st.rid, text: BOT_WORDS[(h + (env.rand() < 0.6 ? 0 : 1)) % BOT_WORDS.length] } };
+  if (st.phase === "play" && !st.voice) {
+    const done = (u) => (st.sealed[u] || []).length;
+    const u = st.answering.find((x) => isBot(st, x) && !filled(st, x)); if (!u) return null;
+    const k = done(u), other = st.answering.find((x) => x !== u && done(x) > k);
+    if (!other && human(st, env, st.answering)) return null; // il laisse l'humain répondre d'abord
+    const q = phrase(st, k), pool = q.k === "pick" ? q.o : q.k === "num" ? ["3", "5", "10"] : q.k === "who" ? BOT_NAMES : BOT_WORDS;
+    const lucky = parseInt(st.rid, 36) % 10 < 7;
+    return { u, a: { t: "answer", rid: st.rid, k, list: [...(st.sealed[u] || []).map(unseal), other && lucky ? unseal(st.sealed[other][k]) : pool[Math.floor(env.rand() * pool.length)]] } };
   }
-  if (st.phase === "reveal" && st.ok && !st.autoAt && !human(st, env, st.answering)) {
-    const u = st.answering.find((x) => isBot(st, x));
-    return u ? { u, a: { t: st.pot >= 2 || env.rand() < 0.5 ? "bank" : "more", rid: st.rid } } : null;
+  if (st.phase === "reveal" && !human(st, env, st.answering)) {
+    const u = st.answering.find((x) => isBot(st, x)); if (!u) return null;
+    if (!st.ok) return human(st, env, st.tm.flatMap((t) => t.m)) ? null : { u, a: { t: "next", rid: st.rid } };
+    return { u, a: { t: st.mode !== "duo" && (stake(st) >= 3 || env.rand() < 0.5) ? "bank" : "more", rid: st.rid } };
   }
   return null;
 }

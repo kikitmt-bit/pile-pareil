@@ -29,3 +29,4 @@ export const readState = async (c) => read(`${c}/state`);
 export const writeState = (c, st) => write(`${c}/state`, st);
 export const readPrivate = async (c, u) => read(`${c}/private/${u}`);
 export const writePrivate = (c, u, d) => write(`${c}/private/${u}`, d);
+export const wipe = () => Object.keys(localStorage).filter((k) => k.startsWith(K)).forEach((k) => localStorage.removeItem(k)); // une seule partie gardée à la fois

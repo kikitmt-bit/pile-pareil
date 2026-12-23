@@ -1,12 +1,23 @@
-// L'arbitre : un seul téléphone (l'hôte) applique les règles et écrit l'état. S'il disparaît, un autre prend le relais.
+// L'arbitre : un seul appareil (l'hôte) applique les règles et écrit l'état. S'il disparaît, un autre prend le relais.
 // Les réponses déjà données sont dans l'état (cachées), donc rien ne se perd au changement d'arbitre.
 import * as E from "./engine.js";
 
-export function makeHost(net, code, getMembers, botDelay = 2500) {
+// Une télé ou une tablette posée au milieu est un membre comme les autres, avec ce nom réservé.
+export const TV = "#tele";
+export const isTv = (m) => !!m && m.name === TV;
+const on = (m) => !!m && m.online !== false;
+// Qui lance et règle la partie : l'hôte, ou le premier téléphone arrivé si l'hôte est la télé (qui peut aussi lancer).
+export function bossOf(members, host) {
+  if (on(members[host]) && !isTv(members[host])) return host;
+  return Object.keys(members).filter((u) => on(members[u]) && !isTv(members[u])).sort((a, b) => (members[a].joined || 0) - (members[b].joined || 0) || (a < b ? -1 : 1))[0] || null;
+}
+
+export function makeHost(net, code, getMembers, botDelay = 1800) {
   let st = null, active = false, busy = false, last = 0, botAt = 0, botFor = "";
   const acts = {}, unsub = {};
-  const online = (u) => { if (st && E.isBot(st, u)) return true; const m = getMembers()[u]; return !!m && m.online !== false; };
-  const env = () => ({ host: net.uid, now: net.now(), rand: Math.random, online });
+  const online = (u) => { if (st && E.isBot(st, u)) return true; const m = getMembers()[u]; return on(m) && !isTv(m); };
+  const tv = (u) => isTv(getMembers()[u]);
+  const env = () => ({ tv, boss: (u) => tv(u) || u === bossOf(getMembers(), net.uid), now: net.now(), rand: () => (window.__rand || Math.random)(), online });
   const write = () => { st.seq++; net.writeState(code, st).catch((e) => console.error("écriture", e)); };
 
   function run(u) {
@@ -20,7 +31,7 @@ export function makeHost(net, code, getMembers, botDelay = 2500) {
     if (!active) return;
     for (const u of Object.keys(getMembers())) if (!unsub[u]) unsub[u] = net.listenAct(code, u, (a) => { acts[u] = a; run(u); });
     // quelqu'un qui part pendant l'écriture : on n'attend plus que les présents
-    if (st && st.phase === "write" && Object.keys(st.sealed).length && E.waitingFor(st, env()).every((u) => st.sealed[u])) { E.apply(st, env(), net.uid, { t: "reveal", rid: st.rid }); write(); }
+    if (st && st.phase === "play" && !st.voice && Object.keys(st.sealed).length) { const w = E.waitingFor(st, env()); if (w.length && w.every((u) => (st.sealed[u] || []).length >= E.need(st)) && E.apply(st, { ...env(), boss: () => true }, net.uid, { t: "reveal", rid: st.rid })) write(); }
   }
   function stop() { active = false; st = null; Object.values(unsub).forEach((f) => f()); for (const u in unsub) delete unsub[u]; }
 
@@ -29,10 +40,9 @@ export function makeHost(net, code, getMembers, botDelay = 2500) {
     busy = true;
     try {
       const s = await net.readState(code);
-      if (!s) st = E.newRoom();
-      else if (s.game !== E.GAME) return;
-      else st = s;
-      if (st.phase === "write" && st.deadline) st.deadline = Math.max(st.deadline, net.now() + 15000);
+      if (s && s.game !== E.GAME) return;
+      st = s && s.v === E.VERSION ? s : E.newRoom();
+      if (st.phase === "play" && st.deadline) st.deadline = Math.max(st.deadline, net.now() + 15000);
       active = true; last = Date.now();
       write(); sync();
     } catch (e) { console.error("reprise impossible, nouvel essai", e); setTimeout(() => { busy = false; api.wanted && become(); }, 2000); }
@@ -50,8 +60,8 @@ export function makeHost(net, code, getMembers, botDelay = 2500) {
     if (E.tick(st, e)) return write();
     const m = E.botMove(st, e); // joueurs de test : ils prennent le temps de réfléchir
     if (!m) { botFor = ""; return; }
-    const k = `${st.rid}:${st.phase}:${m.u}`;
-    if (k !== botFor) { botFor = k; botAt = t + botDelay * (0.6 + Math.random()); return; }
+    const k = `${st.rid}:${st.phase}:${m.u}:${m.a.k || 0}`;
+    if (k !== botFor) { botFor = k; botAt = t + botDelay * (st.phase === "reveal" ? 2 : st.card && st.card.flash ? 0.4 : 0.6 + Math.random()); return; }
     if (t < botAt) return;
     botFor = "";
     if (E.apply(st, e, m.u, m.a)) write();
