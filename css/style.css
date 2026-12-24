@@ -353,7 +353,7 @@ dialog[open]{animation:dlg .35s cubic-bezier(.2,1.300,.4,1)}@keyframes dlg{from{
   .tv h2{font-size:1.7em}.tv small{font-size:.8em}.tv .lead{font-size:1.35em;max-width:none}
   #draw .cols.n3{grid-template-columns:repeat(3,1fr)}
   .tv #home{justify-content:center;align-items:center;text-align:center;gap:1.8vmin}
-  .tv #home h1{font-size:19vmin}.tv #home form{width:min(560px,80vw);text-align:left}.tv #home .rope{width:100vw;margin-inline:-3.4vmin;height:12vmin}.tv .rope .sock{height:11vmin}
+  .tv #home h1{font-size:19vmin}.tv #home form{width:min(80vw,72vmin);font-size:1.3em;text-align:left}.tv #home .btn{font-size:1.15em}.tv #home #in-code{height:100%}.tv #home .lead{font-size:1.6em}.tv #home .links{font-size:1.15em}.tv #home .rope{width:100vw;margin-inline:-3.4vmin;height:12vmin}.tv .rope .sock{height:11vmin}
   .tv #home-heads{width:min(80vw,100vmin);margin-bottom:-3vmin}.tv #home-heads .pup{max-width:18vmin}
   /* salon */
   .tv:not(.solo) #lobby{display:grid;grid-template-columns:minmax(300px,30vw) 1fr;grid-template-rows:auto auto 1fr auto;column-gap:4vmin;align-content:stretch}
@@ -389,7 +389,7 @@ dialog[open]{animation:dlg .35s cubic-bezier(.2,1.300,.4,1)}@keyframes dlg{from{
   .tv .answers{gap:.8vmin}.tv .answers li{grid-template-columns:13.500vmin 1fr}.tv .answers .pup{width:13.500vmin}.tv .answers .ans{font-size:5.600vmin;border-radius:2.400vmin;padding:.5vmin 2.800vmin}.tv .answers.n3{gap:.2vmin}.tv .answers.n3 li{grid-template-columns:8vmin 1fr}.tv .answers.n3 .pup{width:8vmin}.tv .answers.n3 .who{font-size:.85em}.tv .answers.n3 .ans{font-size:3.900vmin;padding-block:0}.tv .answers.n3 li:not(.see) .ans{min-height:4.600vmin}.tv .answers .who{font-size:1em;line-height:1.1}
   .tv #g-bar{position:static;margin:0;padding:0;background:none;justify-content:center}.tv #g-bar .grow{text-align:center}.tv #g-bar .btn{min-height:3.1em;font-size:1.15em}.tv #g-bar .btn.grow{flex:0 1 44vw}.tv .bet{width:min(100%,130vmin)}.tv .bet .btn{min-height:2.900em}.tv[data-phase=reveal] #g-main{padding-top:0}.tv .bet b,.tv #g-bar .btn.yes,.tv #g-bar .btn.no,.tv #g-bar .btn.big{font-size:1.6em}
   .tv .final h2{font-size:10vmin}.tv .final p{font-size:1.300em}.tv .podium{max-width:80vmin}.tv .podium .pup{max-width:22vmin}.tv .prizes{flex-direction:row;flex-wrap:wrap;justify-content:center;gap:2vmin 4vmin;font-size:1.100em;padding:2vmin 3vmin!important}.tv .hist{max-width:120vmin}
-  .tv .demo{min-height:34vmin}.tv .demo .pup{width:15vmin}.tv .demo .duo>div{width:24vmin}.tv .bub{font-size:1.400em}.tv .pg{font-size:1.200em}.tv .demo .fil{transform:none}.tv .demo .front{align-self:center;width:70%}.tv .dots i{width:1.600vmin;height:1.600vmin}
+  .tv .demo{min-height:34vmin}.tv .demo .pup{width:15vmin}.tv .demo .duo>div{width:24vmin}.tv .bub{font-size:1.400em}.tv .pg{font-size:1.450em}.tv .pg small{font-size:.9em}.tv .demo .band.cur{font-size:4.400vmin;min-height:9vmin}.tv dialog .two-btn{font-size:1.150em}.tv .demo .fil{transform:none}.tv .demo .front{align-self:center;width:70%}.tv .dots i{width:1.600vmin;height:1.600vmin}
   .tv dialog{width:min(88vw,130vmin);padding:3.4vmin}.tv #dlg-in h2{font-size:2em}.tv dialog .lineup .pup{max-width:15vmin}.tv .two{width:12vmin}
 }
 @media (min-width:760px) and (min-aspect-ratio:5/4){
