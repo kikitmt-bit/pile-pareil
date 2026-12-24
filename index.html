@@ -30,7 +30,7 @@
   <form id="home-form" class="stack" novalidate>
     <label for="in-name" class="noname">Ton prénom</label>
     <input id="in-name" maxlength="14" autocomplete="given-name" enterkeyhint="done" placeholder="Ton prénom">
-    <button type="button" id="btn-create" class="btn">Créer une partie</button>
+    <button type="button" id="btn-create" class="btn">Créer une partie<small>un téléphone par joueur</small></button>
     <p class="or"><span>ou rejoins une partie</span></p>
     <div class="row" id="code-row">
       <div class="grow"><input id="in-code" class="code" aria-label="Code de la partie" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="CODE"></div>
@@ -38,7 +38,7 @@
     </div>
     <p id="home-msg" class="msg" role="alert"></p>
   </form>
-  <nav class="links"><button id="home-help" class="pill" data-do="rules">Règles</button><a id="btn-solo" class="pill">Un seul écran</a><a id="btn-tele" class="pill">Télé, tablette</a><a id="home-games" class="pill" href="https://kikitmt-bit.github.io/">Nos jeux</a></nav>
+  <nav class="links"><button id="home-help" class="pill" data-do="rules">Règles</button><a id="btn-solo" class="pill">1 téléphone pour tous</a><button id="btn-tele" class="pill" data-do="tvhome">Télé (facultatif)</button><a id="home-games" class="pill" href="https://kikitmt-bit.github.io/">Nos jeux</a></nav>
   <div id="home-heads" class="lineup dance" aria-hidden="true"></div>
 </main>
 

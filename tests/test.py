@@ -122,7 +122,7 @@ with sync_playwright() as p:
         pg.on("console", lambda m: errors.append(f"{n}: {m.text}") if m.type == "error" and "fonts.g" not in m.text else None)
         pg.on("dialog", lambda d: d.accept())
         pg.goto(URL + f"?local={n}{more}" + (f"&r={room}" if room else "")); return pg
-    def create(n, context, more=""): pg = player(n, None, context, more); pg.fill("#in-name", n); pg.click("#btn-create"); pg.wait_for_selector("#lobby:not([hidden])"); return pg, pg.inner_text("#lobby-code")
+    def create(n, context, more=""): pg = player(n, None, context, more); assert "par joueur" in pg.inner_text("#btn-create"); pg.click("#btn-tele"); assert "facultatif" in pg.inner_text("#dlg-in"), "la télé doit être annoncée facultative"; pg.click("#dlg [data-do=close]"); pg.fill("#in-name", n); pg.click("#btn-create"); pg.wait_for_selector("#lobby:not([hidden])"); return pg, pg.inner_text("#lobby-code")
     def join(n, room, context, more=""): pg = player(n, room, context, more); pg.fill("#in-name", n); pg.click("#btn-join"); pg.wait_for_selector("#lobby:not([hidden])"); return pg
     def table(ns, more="&rapide"):
         c = ctx(); a, code = create(ns[0], c, more); P = {ns[0]: a, **{n: join(n, code, c, more) for n in ns[1:]}}

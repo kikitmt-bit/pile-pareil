@@ -227,7 +227,7 @@ function renderLobby() {
   if (!SOLO) put("#qr", qrSvg(link(code), { dark: "#22203A", light: "#FFFEFA", size: 124 }));
   const all = E.seated(st, online), h = isBoss(), me = uid(), teams = E.lobbyTeams(st, online), o = st.opts, bots = Object.keys(st.bots || {}).length, voice = o.voice && !bots;
   const out = st.seats.filter(online).slice(E.MAX);
-  put("#tvlink", TELE ? "" : hasTv() ? `<b class="pill on">${icon("tv")}Télé connectée</b>` : `<button class="pill" data-do="tvhelp">${icon("tv")}Ajouter une télé ou une tablette</button>`);
+  put("#tvlink", TELE ? "" : hasTv() ? `<b class="pill on">${icon("tv")}Télé connectée</b>` : `<button class="pill" data-do="tvhelp">${icon("tv")}Télé ou tablette (facultatif)</button>`);
 
   $("#how").hidden = SOLO || (!h && !all.length);
   put("#o-voice", h ? seg([[true, "À voix haute"], [false, "En écrivant"]], o.voice, "voice") : "");
@@ -445,8 +445,13 @@ function menu() {
   <button class="btn ghost" data-do="mute">${isMuted() ? "Remettre le son" : "Couper le son"}</button>${TELE ? `<button class="btn ghost" data-do="music">${isMusic() ? "Couper la musique" : "Remettre la musique"}</button>` : `${hasTv() ? "" : `<button class="btn ghost" data-do="tvhelp">Ajouter une télé ou une tablette</button>`}`}
   ${isBoss() && st.phase !== "lobby" ? `<button class="btn ghost" data-do="lobby">Arrêter et revenir au salon</button>` : ""}<button class="btn ghost" data-do="quit">Quitter la partie</button>${(st.log || []).length ? `<details class="played"><summary>Les cartes déjà jouées</summary>${pearls()}</details>` : ""}`);
 }
+const TVGAIN = "<b>C'est facultatif : le jeu est le même sans.</b> Avec, tout le monde voit les cartes et les scores en grand, et c'est elle qui fait les sons et la musique.";
+function tvhome() { // à l'accueil : à quoi sert la télé, avant de changer cet appareil en grand écran
+  dialog(`<h2>Une télé ou une tablette ?</h2><p>${TVGAIN}</p><p>Crée d'abord la partie sur ton téléphone. Puis, sur la télé, ouvre <b class="addr">${esc(tvAddress())}</b> et tape le code de la partie.</p>
+  <button class="btn" data-do="close">Compris</button><a class="btn ghost" href="${esc(lq({ tele: true }))}">Cet appareil sera le grand écran</a>`);
+}
 function tvhelp() {
-  dialog(`<h2>Sur grand écran</h2><p>Les cartes et les scores s'affichent en grand, avec les sons et la musique.</p>
+  dialog(`<h2>Sur grand écran</h2><p>${TVGAIN}</p>
   <ol><li>Sur la télé ou la tablette, ouvre le navigateur à l'adresse<br><b class="addr">${esc(tvAddress())}</b></li><li>Tape le code <b>${esc(code)}</b>.</li></ol>
   <button class="btn" data-do="close">Compris</button><button class="btn ghost" data-do="betv">Cet appareil sera le grand écran</button>`);
 }
@@ -471,7 +476,7 @@ function answer(t) {
 }
 function full() { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => {}); }
 const DO = {
-  rules: () => rules(0), menu, tvhelp, share, quit, full,
+  rules: () => rules(0), menu, tvhelp, tvhome, share, quit, full,
   close: () => $("#dlg").close(),
   mute: () => { setMuted(!isMuted()); menu(); },
   music: () => { setMusic(!isMusic()); menu(); },
@@ -536,7 +541,7 @@ const T0 = E.TEAMS;
 const home = (i, hat, mood = "happy") => puppet({ ...T0[i], hat, mood });
 $("#home h1").innerHTML = logo(); $("#home-duo").innerHTML = home(0, 0) + home(0, 1); // deux qui disent la même chose : tout le jeu est là
 $("#home-line").innerHTML = [0, 0, 1, 1, 2, 3, 3].map((i, k) => sock(T0[i].c, T0[i].pat, "k" + k)).join("");
-$("#btn-solo").innerHTML = icon("one") + "Un seul écran"; $("#btn-tele").innerHTML = icon("tv") + "Télé, tablette"; $("#home-help").innerHTML = icon("help") + "Règles"; $("#home-games").innerHTML = icon("games") + "Nos jeux";
+$("#btn-solo").innerHTML = icon("one") + "1 téléphone pour tous"; $("#btn-tele").innerHTML = icon("tv") + "Télé (facultatif)"; $("#home-help").innerHTML = icon("help") + "Règles"; $("#home-games").innerHTML = icon("games") + "Nos jeux";
 for (const [q, n] of [["#lobby [data-do=quit]", "back"], ["#lobby [data-do=rules]", "help"], ["#lobby [data-do=share]", "share"]]) $(q).insertAdjacentHTML("afterbegin", icon(n));
 $("#home-heads").innerHTML = home(1, 3) + home(1, 7) + home(2, 4, "alone") + home(3, 10) + home(3, 5);
 $("#in-name").value = store.get("name") || "";
@@ -544,7 +549,7 @@ const invite = (params.get("r") || "").toUpperCase().slice(0, 4), valid = /^[A-Z
 $("#in-code").value = invite || store.get(ROOM) || "";
 document.body.classList.toggle("tv", TELE); document.body.classList.toggle("solo", SOLO); document.body.classList.toggle("fast", FAST);
 const lq = (o) => "?" + query({ local: LOCAL && !SOLO ? "tele" : null, ...o });
-$("#btn-tele").href = lq({ tele: true }); $("#btn-solo").href = "?solo";
+$("#btn-solo").href = "?solo";
 if (TELE && !SOLO) { $("#btn-tele").hidden = true; $("#btn-create").textContent = "Nouvelle partie sur cet écran"; $("#btn-join").textContent = "Afficher"; $("#home .lead").textContent = "Les cartes s'affichent ici, et chacun a son téléphone."; $("#btn-solo").innerHTML = icon("one") + "Jouer sans téléphone"; }
 else if (valid) { document.body.classList.add("invited"); $("#home .lead").innerHTML = `On t'attend dans la partie <b>${invite}</b>.`; $("#btn-join").textContent = "Entrer dans la partie"; }
 if (SOLO) { // pas de code ni de prénom : on arrive directement au choix des équipes

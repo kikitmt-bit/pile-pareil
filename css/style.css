@@ -57,6 +57,7 @@ input:not([type=checkbox]),textarea{width:100%;min-height:54px;padding:10px 14px
 .link{background:none;border:0;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:0 4px;font-weight:900;color:inherit;display:inline-flex;align-items:center}
 .links{display:flex;flex-wrap:wrap;gap:8px}
 .or{display:flex;align-items:center;gap:12px;font-weight:900;font-size:16px;margin:2px 0 -2px}.or::before,.or::after{content:"";flex:1;border-top:3px solid var(--ink);opacity:.25}
+#btn-create{flex-direction:column;gap:3px}#btn-create small{font-size:15px;font-weight:700}
 .row{align-items:stretch}.row .btn{min-height:54px}
 .msg{font-weight:900;background:var(--paper);border-radius:10px;padding:6px 12px}.msg:empty{display:none}
 
@@ -434,4 +435,5 @@ dialog[open]{animation:dlg .35s cubic-bezier(.2,1.300,.4,1)}@keyframes dlg{from{
 @media (min-width:760px) and (max-aspect-ratio:5/4){.tv #g-stage{flex:0 1 40vh}.tv[data-phase=reveal] #g-stage{flex-basis:31vh}.tv .n2 .nm i{display:none}.tv .verdict .logo{height:15vmin}.tv:has(.answers) .verdict .logo{height:14vmin}.tv .thinkers li{width:18vmin}.tv .n3 .crew,.tv .n4 .crew{display:none}.tv .n3 .line,.tv .n4 .line{grid-column:1/-1}.tv[data-phase=end] #g-stage,.tv[data-phase=end] #g-turn{display:none}.tv #g-main{overflow:auto}.tv:not(.solo) #lobby{display:flex}.tv:not(.solo) .invite{flex-direction:row}.tv #qr,.tv #qr svg{width:30vw}}
 .fast *{animation-duration:.01s!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#announce>div{transform:rotate(-3deg)}}
-@media (max-height:760px) and (max-width:600px){#home .rope{height:62px}#home .rope .sock{height:52px;width:auto}#home{gap:9px}#home h1{width:min(64%,38dvh);margin-top:-24px}#home-duo{gap:13vw;margin-top:-26px}#home-duo .pup{width:min(22vw,12.5dvh)}#home .lead{font-size:18px}}
+@media (max-width:350px){body:not(.tv) #home .links{gap:6px}body:not(.tv) #home .pill{font-size:14.5px;padding:4px 11px}body:not(.tv) #home .pill .i{display:none}}
+@media (max-height:760px) and (max-width:600px){body:not(.tv) #btn-create{padding-block:7px 8px;gap:1px}body:not(.tv) #home .pill{min-height:42px}#home .rope{height:62px}#home .rope .sock{height:52px;width:auto}#home{gap:9px}#home h1{width:min(64%,38dvh);margin-top:-24px}#home-duo{gap:13vw;margin-top:-26px}#home-duo .pup{width:min(22vw,12.5dvh)}#home .lead{font-size:18px}}
