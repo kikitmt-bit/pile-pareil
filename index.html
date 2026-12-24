@@ -29,24 +29,24 @@
   <p class="lead">Une phrase à finir, et toute l'équipe doit dire pareil.</p>
   <form id="home-form" class="stack" novalidate>
     <label for="in-name" class="noname">Ton prénom</label>
-    <input id="in-name" maxlength="14" autocomplete="given-name" enterkeyhint="done">
+    <input id="in-name" maxlength="14" autocomplete="given-name" enterkeyhint="done" placeholder="Ton prénom">
+    <button type="button" id="btn-create" class="btn">Créer une partie</button>
+    <p class="or"><span>ou rejoins une partie</span></p>
     <div class="row" id="code-row">
-      <div class="grow"><label for="in-code">Code de la partie</label>
-      <input id="in-code" class="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="ABCD"></div>
-      <button id="btn-join" class="btn">Rejoindre</button>
+      <div class="grow"><input id="in-code" class="code" aria-label="Code de la partie" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="CODE"></div>
+      <button id="btn-join" class="btn ghost">Rejoindre</button>
     </div>
     <p id="home-msg" class="msg" role="alert"></p>
-    <button type="button" id="btn-create" class="btn ghost">Créer une partie</button>
   </form>
-  <p class="links"><a id="btn-solo" class="link">Un seul écran pour tous</a><a id="btn-tele" class="link">Télé ou tablette</a><button class="link" data-do="rules">Comment on joue ?</button></p>
+  <nav class="links"><button id="home-help" class="pill" data-do="rules">Règles</button><a id="btn-solo" class="pill">Un seul écran</a><a id="btn-tele" class="pill">Télé, tablette</a><a id="home-games" class="pill" href="https://kikitmt-bit.github.io/">Nos jeux</a></nav>
   <div id="home-heads" class="lineup dance"></div>
 </main>
 
 <main id="lobby" class="screen" hidden>
-  <header class="bar"><button class="link" data-do="quit">Quitter</button><button class="link" data-do="rules">Règles</button></header>
+  <header class="bar"><button class="pill" data-do="quit">Quitter</button><button class="pill" data-do="rules">Comment on joue ?</button></header>
   <section class="invite">
     <div><p>Code de la partie</p><p id="lobby-code" class="bigcode"></p>
-    <button class="btn small-btn" data-do="share">Inviter des amis</button><p class="howto">Scannez avec vos téléphones, écrivez votre prénom, c'est parti.</p></div>
+    <button class="btn small-btn" data-do="share">Inviter</button><p class="howto">Scannez avec vos téléphones, écrivez votre prénom, c'est parti.</p></div>
     <div id="qr"></div>
   </section>
   <div id="tvlink"></div>
@@ -68,17 +68,19 @@
 
 <main id="game" class="screen" hidden>
   <header id="g-top"></header>
-  <p id="g-turn"></p>
+  <div id="g-turn"></div>
   <div id="g-stage"><section id="g-card" aria-live="polite"></section><aside id="g-next"></aside></div>
   <section id="g-main"></section>
   <footer id="g-bar"></footer>
 </main>
 
+<img id="rays" src="css/rayons.webp" alt="" aria-hidden="true">
 <div id="draw" aria-live="polite" hidden></div>
 <div id="count" aria-live="assertive" hidden></div>
 <div id="announce" aria-live="polite" hidden></div>
 <div id="offline" role="status" hidden>Connexion perdue, on réessaie…</div>
 <button id="wake" hidden>Touche l'écran pour activer le son</button>
+<dialog id="ask"></dialog>
 <dialog id="dlg"><div id="dlg-in"></div></dialog>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="js/main.js"></script>

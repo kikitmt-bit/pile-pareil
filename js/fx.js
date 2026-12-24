@@ -4,13 +4,40 @@ const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 const fast = () => document.body.classList.contains("fast");
 
 let annT;
-export function announce(big, small, color) {
+export function announce(big, small, color, heads = "") {
   const el = document.querySelector("#announce");
-  el.hidden = true; el.style.setProperty("--tc", color || "#FFC93C"); el.innerHTML = "<div><small></small><strong></strong></div>";
-  el.querySelector("small").textContent = small || ""; el.querySelector("strong").textContent = big;
+  el.hidden = true; el.style.setProperty("--tc", color || "#FFC93C"); el.innerHTML = `<div><span class="hd">${heads}</span><small></small><strong></strong></div>`;
+  el.querySelector("small").textContent = small || ""; const s = el.querySelector("strong"); s.textContent = big;
   el.hidden = false; // le texte garde une taille qui tient sur une ligne
-  const s = el.querySelector("strong"), room = innerWidth * 0.86; s.style.fontSize = ""; if (s.scrollWidth > room) s.style.fontSize = (parseFloat(getComputedStyle(s).fontSize) * room) / s.scrollWidth + "px";
-  el.hidden = true; void el.offsetWidth; el.hidden = false; clearTimeout(annT); annT = setTimeout(() => (el.hidden = true), fast() ? 200 : 1700);
+  const room = document.documentElement.clientWidth * 0.88; let f = parseFloat(getComputedStyle(s).fontSize); while (s.offsetWidth > room && f > 14) s.style.fontSize = (f -= 2) + "px";
+  el.hidden = true; void el.offsetWidth; el.hidden = false; clearTimeout(annT); annT = setTimeout(() => (el.hidden = true), fast() ? 200 : 1800);
+}
+
+// Un petit choc sur un élément (le score qui monte)
+export const bump = (el) => el && !calm() && el.animate([{ transform: "none" }, { transform: "scale(1.14) rotate(-2deg)" }, { transform: "scale(.97)" }, { transform: "none" }], { duration: 420, easing: "ease-out" });
+
+// Les cartes du fil à linge s'envolent vers le score de l'équipe
+export function flyTo(rects, target) {
+  if (calm() || fast()) return; const t = target.getBoundingClientRect();
+  rects.forEach((r, i) => {
+    const d = document.createElement("i"); d.className = "mc fly"; d.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`; document.body.append(d);
+    const x = t.left + t.width / 2 - r.left - r.width / 2, y = t.top + t.height / 2 - r.top - r.height / 2;
+    const an = d.animate([{ transform: "none" }, { transform: `translate(${x * 0.3}px,${y * 0.3 + 34}px) rotate(-20deg) scale(1.25)`, offset: 0.4 }, { transform: `translate(${x}px,${y}px) rotate(200deg) scale(.3)`, opacity: 0.6 }], { duration: 620, delay: i * 90, easing: "cubic-bezier(.5,0,.7,1)", fill: "both" });
+    an.onfinish = () => { d.remove(); bump(target); };
+  });
+}
+
+// Une gerbe de chaussettes et de confettis qui part d'un élément
+export function burst(from, colors, n = 34) {
+  if (calm() || fast() || !from) return; const r = from.getBoundingClientRect(), c = document.createElement("canvas"), g = c.getContext("2d"); c.className = "confetti"; document.body.append(c);
+  const W = (c.width = innerWidth), H = (c.height = innerHeight), K = Math.max(1, Math.min(W, H) / 520), t0 = performance.now();
+  const L = Array.from({ length: n }, (_, i) => { const a = -Math.PI * (0.08 + 0.84 * Math.random()), v = (320 + Math.random() * 480) * K; return { x: r.left + r.width * (0.15 + 0.7 * Math.random()), y: r.top + r.height / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: Math.random() * 6, va: (Math.random() - 0.5) * 12, c: colors[i % colors.length], k: i % 3 === 0, s: K * (0.35 + Math.random() * 0.4) }; });
+  let last = t0;
+  (function frame(t) {
+    const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; g.clearRect(0, 0, W, H);
+    for (const p of L) { p.vy += 1150 * K * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(p.s, p.s); g.fillStyle = p.c; g.strokeStyle = INK; g.lineWidth = 3.5; if (p.k) { g.translate(-25, -25); g.fill(P); g.stroke(P); } else { g.beginPath(); g.rect(-9, -6, 18, 12); g.fill(); g.stroke(); } g.restore(); }
+    if (t - t0 < 1900) requestAnimationFrame(frame); else c.remove();
+  })(t0);
 }
 
 // Une bulle qui monte : la tête du joueur et sa petite phrase

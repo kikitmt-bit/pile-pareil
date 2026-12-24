@@ -30,7 +30,7 @@ const HATS = [
   `<path d="M23 21Q30 -8 58 -4 72 0 80 13q-9-3-12 1Q74 18 77 22 50 9 23 21z" fill="#5B8DEF" ${S} stroke-width="3.500"/><circle cx="81" cy="14" r="6" fill="#fff" ${S} stroke-width="3"/>`,
   `<path d="M30 17q-9-14 4-15 6 0 9 9M70 17q9-14-4-15-6 0-9 9" fill="#C98BE0" ${S} stroke-width="3.500"/>`,
 ];
-const eye = (x, y, px, py, r = 11) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" ${S} stroke-width="3.5"/><circle cx="${x + px}" cy="${y + py}" r="4.600" fill="${INK}"/>`;
+const eye = (x, y, px, py, r = 11) => `<g class="eye"><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" ${S} stroke-width="3.5"/><g class="pu"><circle cx="${x + px}" cy="${y + py}" r="4.900" fill="${INK}"/><circle cx="${x + px + 1.6}" cy="${y + py - 1.8}" r="1.500" fill="#fff"/></g></g>`;
 const STAR = "M0-11l3.300 6.900 7.500 1-5.500 5.200 1.400 7.500L0 6l-6.700 3.600 1.400-7.500-5.500-5.200 7.500-1z";
 // wait : réfléchit · done : a répondu, bouche cousue · happy : la paire · alone : dépareillé · wow : a gagné
 const MOOD = {
@@ -43,7 +43,7 @@ const MOOD = {
 const BODY = "M29 112V83C12 77 7 60 9 43 12 21 29 13 50 13s38 8 41 30c2 17-3 34-20 40v29z";
 export function puppet({ c, pat, hat = 0, mood = "wait" }) {
   const id = "s" + ++ids, m = MOOD[mood] ? mood : "wait";
-  return `<svg class="pup m-${m}" viewBox="-4 -13 108 127" aria-hidden="true"><defs>${pattern(id, pat, c)}</defs><path d="${BODY}" fill="url(#${id})" ${S} stroke-width="4"/><path d="M50 82q12 0 21 1M29 83q8-1 14-1" fill="none" ${S} stroke-width="2.500" opacity=".5"/>`
+  return `<svg class="pup m-${m}" style="--d:-${((hat * 1.37) % 5).toFixed(1)}s" viewBox="-4 -13 108 127" aria-hidden="true"><defs>${pattern(id, pat, c)}</defs><path d="${BODY}" fill="url(#${id})" ${S} stroke-width="4"/><path d="M50 82q12 0 21 1M29 83q8-1 14-1" fill="none" ${S} stroke-width="2.500" opacity=".5"/>`
     + `<rect x="24" y="99" width="52" height="18" rx="6" fill="#fff" ${S} stroke-width="4"/><path d="M36 102v10M45 102v10M55 102v10M64 102v10" ${S} stroke-width="2.500" opacity=".5"/>${HATS[hat % HATS.length]}${MOOD[m]}</svg>`;
 }
 export const solo = (i, mood) => puppet({ c: COLORS[i % COLORS.length], pat: PATS[i % 4], hat: i, mood }); // sans équipe
@@ -55,7 +55,11 @@ export function sock(c, pat, cls = "") {
   return `<svg class="sock ${cls}" viewBox="4 0 46 52" aria-hidden="true">${pat ? `<defs>${pattern(id, pat, c)}</defs>` : ""}<path d="${SOCK}" fill="${pat ? `url(#${id})` : c}" ${S} stroke-width="3.500"/><path d="M10 11h18" ${S} stroke-width="3"/></svg>`;
 }
 
-// Les symboles des cartes : le dos de la carte suivante dit quelle ligne on lit.
+// Les petites icônes des boutons
+const I = { menu: "M4 7h16M4 12h16M4 17h16", help: "M9 9a3 3 0 1 1 4.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 18v.2", back: "M15 5l-7 7 7 7", tv: "M4 5h16v11H4zM9 20h6M12 16v4", one: "M7 3h10v18H7zM11 18h2", games: "M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z", full: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", share: "M12 15V4M8 8l4-4 4 4M5 13v7h14v-7" };
+export const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${I[n]}" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+// Les symboles des cartes (servent quand les adversaires choisissent la phrase)
 export const SYM = [`<path d="M12 2l3 6.500 7 .9-5.200 4.900 1.300 7L12 18l-6.100 3.300 1.300-7L2 9.400l7-.9z"/>`, `<path d="M12 21Q2 14 2 8.500 2 3 7 3q3.500 0 5 3 1.500-3 5-3 5 0 5 5.500Q22 14 12 21z"/>`, `<path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z"/>`];
 export const sym = (i) => `<svg class="sym" viewBox="0 0 24 24" aria-hidden="true">${SYM[i % 3]}</svg>`;
 export const BOLT = "M58 4L18 62h26L34 108l48-64H54z";
@@ -63,5 +67,5 @@ export const BOLT = "M58 4L18 62h26L34 108l48-64H54z";
 export function back(c, cls = "") {
   const v = c.flash ? "f" : c.v, n = c.flash ? "" : c.v;
   const art = c.flash ? `<path d="${BOLT}" fill="#FFD23F" ${S} stroke-width="5"/>` : { 1: [[25, 26, 1]], 2: [[8, 16, 0.9], [48, 50, 0.9]], 3: [[2, 6, 0.8], [30, 38, 0.8], [58, 70, 0.8]] }[c.v].map(([x, y, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="${SOCK}" fill="#FFFEFA" ${S} stroke-width="4"/><path d="M10 11h18" ${S} stroke-width="3.500"/></g>`).join("");
-  return `<span class="back v${v} ${cls}"><i>${n}${sym(c.sym)}</i><svg viewBox="0 0 100 112" aria-hidden="true">${art}</svg><i>${n}${sym(c.sym)}</i></span>`;
+  return `<span class="back v${v} ${cls}"><i>${n}</i><svg viewBox="0 0 100 112" aria-hidden="true">${art}</svg><i>${n}</i></span>`;
 }

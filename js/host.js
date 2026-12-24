@@ -58,7 +58,7 @@ export function makeHost(net, code, getMembers, botDelay = 1800) {
     if (!active) return;
     const e = env();
     if (E.tick(st, e)) return write();
-    const m = E.botMove(st, e); // joueurs de test : ils prennent le temps de réfléchir
+    const m = E.botMove(st, e); // robots : ils prennent le temps de réfléchir
     if (!m) { botFor = ""; return; }
     const k = `${st.rid}:${st.phase}:${m.u}:${m.a.k || 0}`;
     if (k !== botFor) { botFor = k; botAt = t + botDelay * (st.phase === "reveal" ? 2 : st.card && st.card.flash ? 0.4 : 0.6 + Math.random()); return; }

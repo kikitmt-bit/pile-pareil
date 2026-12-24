@@ -1,10 +1,10 @@
 // L'application : accueil, salon, partie.
 import * as E from "./engine.js";
-import { puppet, solo as lone, sock, sym, back, COLORS } from "./socks.js";
+import { puppet, solo as lone, sock, sym, back, icon, COLORS } from "./socks.js";
 import { qrSvg } from "./qr.js";
 import { makeHost, bossOf, isTv, TV } from "./host.js";
 import { play, buzz, unlock, isMuted, setMuted, isMusic, setMusic, music, isReady } from "./sound.js";
-import { announce, bubble, drawTeams, stopDraw, confetti } from "./fx.js";
+import { announce, bubble, burst, bump, drawTeams, stopDraw, confetti, flyTo } from "./fx.js";
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -57,14 +57,14 @@ function connect() { return (ready ??= import(LOCAL ? "./localnet.js" : "./net.j
 function say(t) { $("#home-msg").textContent = t; }
 let toastT;
 function toast(t) { $("#toast").textContent = t; $("#toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => ($("#toast").hidden = true), 3000); }
-function show(id) { document.body.dataset.screen = id; for (const x of ["home", "lobby", "game"]) $("#" + x).hidden = x !== id; if (id !== "game") document.body.style.removeProperty("--turn"); }
+function show(id) { document.body.dataset.screen = id; for (const x of ["home", "lobby", "game"]) $("#" + x).hidden = x !== id; if (id !== "game") { document.body.style.removeProperty("--turn"); document.body.dataset.pat = "sky"; document.body.dataset.v = ""; } }
 
 async function enter(create) {
   const n = TELE ? TV : $("#in-name").value.trim();
   if (!n || (!TELE && n === TV)) { say("Écris d'abord ton prénom."); $("#in-name").focus(); return; }
   if (!TELE) store.set("name", n);
   let c = $("#in-code").value.trim().toUpperCase();
-  if (!create && !/^[A-Z]{4}$/.test(c)) { say("Le code fait 4 lettres."); $("#in-code").focus(); return; }
+  if (!create && !/^[A-Z]{4}$/.test(c)) { say(c ? "Le code fait 4 lettres." : "Tape le code de la partie, ou crée la tienne."); $("#in-code").focus(); return; }
   say(create ? "Création de la partie…" : "Connexion…");
   $("#btn-create").disabled = $("#btn-join").disabled = true;
   try {
@@ -105,7 +105,7 @@ function open(c) {
   keepAwake();
 }
 async function quit() {
-  if (!confirm(SOLO ? "Quitter la partie ?" : "Quitter la partie ? Tu pourras revenir avec le code.")) return;
+  if (!(await ask("Quitter la partie ?", SOLO ? "Les scores seront perdus." : "Tu pourras revenir avec le code.", "Quitter"))) return;
   unsub.forEach((f) => f && f()); host.stop(); store.set(ROOM, null);
   try { await Promise.race([net.leave(code), new Promise((r) => setTimeout(r, 1500))]); } catch {}
   const q = query({ ...here(), solo: false }); location.href = location.pathname + (q ? "?" + q : "");
@@ -152,16 +152,18 @@ function onState(p) {
   if (p && p.phase !== st.phase) { joker = false; if ($("#dlg").open && st.phase !== "end") $("#dlg").close(); }
   if (st.phase === "reveal" && (!p || p.rid !== st.rid || p.phase !== "reveal")) startReveal(p);
   else if (st.phase === "reveal" && p.ok !== st.ok) { rv = { rid: st.rid, n: 9, done: true }; sfx(st.ok ? "good" : "bad", st.won.length); }
+  const from = [...document.querySelectorAll("#g-turn .mc")].map((x) => x.getBoundingClientRect());
   render();
   countdown();
-  if (st.phase === "end" && endSeen !== st.gid) endDialog();
+  if (st.phase === "end" && endSeen !== st.gid) finale(!!p);
   if (!p) return;
-  if (newGame) { sfx("mine"); announce(duo() ? "C'est parti !" : trio() ? `${plain(st.tm[st.turn].n)} est le Juge` : `${T(st.turn).name} commencent`, duo() ? "Trois ratés et c'est fini" : trio() ? "Les deux autres répondent" : `Premiers à ${pts(st.opts.goal)}`, tcolor(st.turn)); }
+  if (E.playing(p) && p.phase === "reveal" && p.ok && p.gid === st.gid && !duo()) { const was = trio() ? p.tm[p.turn].pen : p.tm[p.turn].pts, now = trio() ? st.tm[p.turn].pen : st.tm[p.turn].pts; if (now > was && from.length) { const c = document.querySelectorAll("#g-top .sc")[p.turn]; if (c) flyTo(from, c); } } // les cartes du fil filent vers le score
+  if (newGame) { sfx("mine"); announce(duo() ? "C'est parti !" : trio() ? `${plain(st.tm[st.turn].n)} est le Juge` : `${T(st.turn).name} commencent`, duo() ? "Trois ratés et c'est fini" : trio() ? "Les deux autres répondent" : `Premiers à ${pts(st.opts.goal)}`, tcolor(st.turn), heads(st.turn)); }
   else if (newCard) {
     const swap = !duo() && p.turn !== st.turn, bank = swap && p.phase === "reveal" && p.ok, fl = st.card.flash;
     sfx(bank ? "bank" : fl ? "flash" : swap ? "turn" : "card");
     if (fl) announce("Carte Éclair !", st.voice ? "Répondez du tac au tac" : "4 phrases, à toute vitesse", "#FFD23F");
-    else if (swap) announce(answering() && !TELE ? "À toi de jouer !" : trio() ? `${plain(st.tm[st.turn].n)} est le Juge` : `Au tour ${des(st.turn).replace(/&#\d+;/g, "")}`, bank && !trio() ? `${T(p.turn).name} encaissent ${pts(E.sum(st.tm[p.turn].cards) - E.sum(p.tm[p.turn].cards))}` : "", tcolor(st.turn));
+    else if (swap) announce(answering() && !TELE ? "À toi de jouer !" : trio() ? `${plain(st.tm[st.turn].n)} est le Juge` : `Au tour ${des(st.turn).replace(/&#\d+;/g, "")}`, bank && !trio() ? `${T(p.turn).name} encaissent ${pts(E.sum(st.tm[p.turn].cards) - E.sum(p.tm[p.turn].cards))}` : "", tcolor(st.turn), heads(st.turn));
   }
   if (newCard && answering()) buzz(60);
   if (newCard && st.phase === "play" && answering() && !st.voice && innerWidth > 0) setTimeout(() => { const i = $("#ans-in"); if (i) i.focus(); }, FAST ? 50 : 900);
@@ -182,7 +184,7 @@ const TALK = ["Facile !", "Vide ta tête", "Fais simple", "Comme d'habitude"], H
 function startReveal(p) {
   rvT.forEach(clearTimeout); rvT = [];
   const total = st.voice ? 0 : st.card.flash ? Math.min(st.good + 1, 4) : st.answering.length, id = st.rid;
-  const end = () => { rv = { rid: id, n: 9, done: true }; sfx(st.ok ? "good" : "bad", st.won.length); buzz(st.ok ? [40, 40, 90] : 200); };
+  const end = () => { rv = { rid: id, n: 9, done: true }; sfx(st.ok ? "good" : "bad", st.won.length); buzz(st.ok ? [40, 40, 90] : 200); if (st.ok) setTimeout(() => burst($(".verdict"), [tcolor(st.turn), "#FFD23F", "#FFFEFA"]), 120); };
   if (!p || document.hidden) { rv = { rid: id, n: 9, done: true }; return; }
   if (!total || FAST) return end();
   rv = { rid: id, n: 0, done: false }; sfx("drum");
@@ -198,7 +200,7 @@ function countdown() {
   if (!go || net.now() > go + 900) { clearTimeout(cT); cT = null; if (!el.hidden) { el.hidden = true; } cN = null; return; }
   const left = go - net.now(), n = left <= 0 ? 4 : Math.max(1, 3 - Math.floor(left / (E.COUNT_MS / 3 + 1)));
   if (n !== cN) {
-    cN = n; el.hidden = true; el.style.setProperty("--tc", tcolor(st.turn)); el.className = n === 4 ? "now" : ""; el.innerHTML = `<b>${n === 4 ? "Tous ensemble !" : n}</b>`; void el.offsetWidth; el.hidden = false;
+    cN = n; el.hidden = true; el.style.setProperty("--tc", tcolor(st.turn)); el.className = n === 4 ? "now" : ""; el.innerHTML = `<i></i><b>${n === 4 ? "Tous ensemble !" : n}</b>`; void el.offsetWidth; el.hidden = false;
     sfx(["one", "two", "three", "go"][n - 1]); if (n === 4) { buzz(120); render(); }
   }
   clearTimeout(cT); cT = setTimeout(countdown, 60);
@@ -212,7 +214,7 @@ function render() {
 const html = new Map(); // n'écrit dans la page que ce qui a changé
 const fr = (h) => h.replace(/(«) | (?=[!?:»])(?![^<>]*>)/g, (_, g) => (g || "") + "\u00a0"); // pas de « ! » tout seul à la ligne
 function put(q, h) { if (html.get(q) === h) return; html.set(q, h); $(q).innerHTML = fr(h); }
-const who = (u, mood = "happy") => `<span class="p ${online(u) ? "" : "off"}">${face(u, mood)}<span>${name(u)}${u === uid() ? " (toi)" : E.isBot(st, u) ? " <i>(test)</i>" : online(u) ? "" : " <i>(absent)</i>"}</span></span>`;
+const who = (u, mood = "happy") => `<span class="p ${online(u) ? "" : "off"}">${face(u, mood)}<span>${name(u)}${u === uid() ? " (toi)" : E.isBot(st, u) ? " <i>(robot)</i>" : online(u) ? "" : " <i>(absent)</i>"}</span></span>`;
 const seg = (list, cur, key) => list.map(([v, l]) => `<button type="button" data-${key}="${v}" aria-pressed="${cur === v}">${l}</button>`).join("");
 
 // ---------- salon ----------
@@ -222,11 +224,11 @@ function renderLobby() {
   if (!SOLO) put("#qr", qrSvg(link(code), { dark: "#22203A", light: "#FFFEFA", size: 124 }));
   const all = E.seated(st, online), h = isBoss(), me = uid(), teams = E.lobbyTeams(st, online), o = st.opts, bots = Object.keys(st.bots || {}).length, voice = o.voice && !bots;
   const out = st.seats.filter(online).slice(E.MAX);
-  put("#tvlink", TELE ? "" : hasTv() ? "<b>Télé connectée</b>" : `<button class="link" data-do="tvhelp">Jouer avec une télé ou une tablette</button>`);
+  put("#tvlink", TELE ? "" : hasTv() ? `<b class="pill on">${icon("tv")}Télé connectée</b>` : `<button class="pill" data-do="tvhelp">${icon("tv")}Ajouter une télé ou une tablette</button>`);
 
   $("#how").hidden = SOLO || (!h && !all.length);
   put("#o-voice", h ? seg([[true, "À voix haute"], [false, "En écrivant"]], o.voice, "voice") : "");
-  put("#how-txt", `${h ? "" : `<b>${voice ? "À voix haute." : "En écrivant."}</b> `}${o.voice && bots ? "Les joueurs de test ne savent pas parler : cette partie se fera en écrivant." : voice ? "« 1, 2, 3 », et toute l'équipe répond en même temps. Il faut être dans la même pièce." : "Chacun écrit en secret sur son téléphone. Marche aussi à distance."}`);
+  put("#how-txt", `${h ? "" : `<b>${voice ? "À voix haute." : "En écrivant."}</b> `}${o.voice && bots ? "Les robots ne savent pas parler : cette partie se fera en écrivant." : voice ? "« 1, 2, 3 », et toute l'équipe répond en même temps. Il faut être dans la même pièce." : "Chacun écrit en secret sur son téléphone. Marche aussi à distance."}`);
 
   if (SOLO) put("#players", `<h2>Combien d'équipes ?</h2><p>Faites des équipes de 2 ou 3 autour de cet écran. L'équipe suivante lit la phrase et juge.</p>
     <div class="solo-pick"><button data-solo="1"><span>${lone(0, "happy")}${lone(2, "happy")}</span><b>À 2, ensemble</b></button>${[2, 3, 4].map((n) => `<button data-solo="${n}"><span>${E.TEAMS.slice(0, n).map((t, i) => puppet({ ...t, hat: i * 3, mood: "happy" })).join("")}</span><b>${n} équipes</b></button>`).join("")}</div>`);
@@ -239,7 +241,7 @@ function renderLobby() {
       ${TELE ? "" : l.includes(me) ? `<p class="yours">Ton équipe</p>` : `<button class="btn ghost small-btn" data-seat="${i}">Rejoindre</button>`}</section>`).join("")}</div>`);
   }
   put("#benched", (out.length ? `<p>Partie pleine (${E.MAX} joueurs) : ${names(out)} regarde${out.length > 1 ? "nt" : ""}.</p>` : "")
-    + (h && !TELE && (bots || all.length < 4) ? `<p>${all.length < E.MAX ? `<button class="link" data-do="bots">+ Ajouter un joueur de test</button>` : ""}${bots ? ` <button class="link" data-do="nobots">Retirer les joueurs de test</button>` : ""}</p>` : ""));
+    + (h && !TELE && (bots || all.length < 2) ? `<p class="botline">${all.length < E.MAX ? `<button class="pill" data-do="bots">${bots ? "Encore un robot" : "Essayer avec un robot"}</button>` : ""}${bots ? `<button class="pill" data-do="nobots">Retirer les robots</button>` : ""}</p>` : ""));
   $("#opts").hidden = !h || (TELE && !SOLO); $("#f-timer").hidden = SOLO || voice;
   if (h) {
     put("#o-goal", seg(E.GOALS.map((v) => [v, pts(v)]), o.goal, "goal"));
@@ -256,20 +258,28 @@ function renderLobby() {
 
 // ---------- partie ----------
 const card1 = (v) => sock({ 1: "#FFD23F", 2: "#FF9F43", 3: "#F4553F" }[v]);
+const heads = (i) => (trio() ? face(st.tm[i].n, "wow") : crew(i, "happy"));
+const PAT = () => (duo() ? "sky" : trio() ? "dots" : T(st.turn).pat);
+// Le fil à linge : les cartes gagnées pendant ce tour y pendent, tant qu'on ne les a pas encaissées.
+function line() {
+  const shown = st.phase === "reveal" && rv.done, now = st.card.flash ? 1 : st.card.v, lost = shown && !st.ok;
+  const l = [...st.won.map((v) => v), ...(shown && st.ok ? [now] : [])], n = trio() ? l.length : E.sum(l), who = trio() ? `${tname(st.turn)} juge` : `Au tour ${des(st.turn)}`;
+  if (duo()) return "";
+  return `<div class="fil ${lost ? "lost" : ""}"><svg viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path d="M0 1Q50 13 100 1" fill="none" stroke="#22203A" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>${l.slice(-5).map((v, i, x) => `<i class="mc v${v} ${shown && st.ok && i === x.length - 1 ? "new" : ""}" style="--k:${i}">${trio() ? "" : v}</i>`).join("")}<b class="tag ${l.length ? "pot" : ""}">${l.length ? (lost ? "Tout tombe !" : trio() ? `${n} pénalité${s(n)} en jeu` : `${pts(n)} en jeu`) : who}</b></div>`;
+}
 function renderGame() {
   const over = st.phase === "end";
   document.body.style.setProperty("--turn", over ? "#9ADCF7" : tcolor(st.turn));
-  document.body.dataset.phase = st.phase;
+  document.body.dataset.phase = st.phase; document.body.dataset.pat = over ? "sky" : PAT();
   const goal = st.opts.goal, row = (t, i) => {
     const on = !over && i === st.turn && !duo(), score = trio() ? t.pen : t.pts, max = trio() ? E.PENALTIES : goal;
-    const line = duo() ? `<span class="lives">${[0, 1, 2].map((k) => sock(k < st.lives ? "#FF6B5E" : "rgba(255,255,255,.5)", "", k < st.lives ? "" : "gone")).join("")}</span>` : `<span class="line" aria-hidden="true">${Array.from({ length: max }, (_, k) => `<i class="${k < score ? "in" : ""}"></i>`).join("")}</span>`;
-    return `<div class="sc ${on ? "on" : ""}" style="--tc:${tcolor(i)}"><span class="crew">${trio() ? face(t.n, on ? "wait" : "happy") : crew(i, "happy")}</span><span class="nm">${duo() ? "Votre score" : trio() ? tname(i) : `<i>Les </i>${T(i).name.slice(4)}`}${trio() && on ? " <small>le Juge</small>" : ""}</span><b>${score}${duo() ? "" : `<small>/${max}</small>`}</b>${line}</div>`;
+    const line = duo() ? `<span class="lives" aria-label="${st.lives} ratés possibles">${[0, 1, 2].map((k) => sock(k < st.lives ? "#FF6B5E" : "rgba(34,32,58,.14)", "", k < st.lives ? "" : "gone")).join("")}</span>` : `<span class="line" aria-hidden="true">${Array.from({ length: max }, (_, k) => `<i class="${k < score ? "in" : ""}"></i>`).join("")}</span>`;
+    return `<div class="sc ${on ? "on" : ""}" style="--tc:${tcolor(i)}"><span class="crew">${trio() ? face(t.n, on ? "wait" : "happy") : crew(i, "happy")}</span><span class="nm">${duo() ? "Votre score" : trio() ? tname(i) : `<i>Les </i>${T(i).name.slice(4)}`}</span><b>${score}${duo() ? "" : `<small>/${max}</small>`}</b>${line}</div>`;
   };
-  put("#g-top", `<div class="scores n${st.tm.length}">${st.tm.map(row).join("")}</div><nav>${TELE ? `${SOLO ? "" : `<span class="joincode">Pour rejoindre : <b>${esc(code)}</b></span>`}<button class="link wide" data-do="full">Plein écran</button>` : ""}<button class="link" data-do="menu">Menu</button></nav>`);
+  put("#g-top", `<div class="scores n${st.tm.length}">${st.tm.map(row).join("")}</div><nav>${TELE ? `${SOLO ? "" : `<span class="joincode">Pour rejoindre : <b>${esc(code)}</b></span>`}<button class="ico wide" data-do="full" aria-label="Plein écran">${icon("full")}</button>` : ""}<button class="ico" data-do="menu" aria-label="Menu">${icon("menu")}</button></nav>`);
+  document.body.dataset.v = st.phase === "reveal" && rv.done ? (st.ok ? "ok" : "ko") : "";
   if (over) { put("#g-turn", ""); put("#g-card", ""); put("#g-next", ""); drawEnd(); return; }
-  const show = st.phase !== "reveal" || rv.done;
-  const stake = trio() ? st.won.length : E.sum(st.won);
-  put("#g-turn", `<b>${duo() ? "À vous deux" : trio() ? `${names(st.answering)} répondent` : `Au tour ${des(st.turn)}`}</b>${!duo() && st.won.length && !(st.phase === "reveal" && show) ? ` <span class="pot">${trio() ? `${stake} pénalité${s(stake)}` : pts(stake)} en jeu</span>` : ""}`);
+  put("#g-turn", line());
   drawCard();
   if (st.phase === "choose") drawChoose(); else if (st.phase === "play") drawPlay(); else drawReveal();
   drawTime();
@@ -288,10 +298,10 @@ function drawCard() {
       return `<div class="band ${i === cur ? "cur" : ""} ${seen ? "" : "hid"} ${bad ? "ko" : ""}"><em>${ok && seen ? "✓" : bad ? "✗" : i + 1}</em>${seen ? `<span>${fill(E.parse(p).t)}</span>` : ""}${rev && seen && !st.voice ? `<small>${st.answering.map((u) => esc(st.ans[u][i] || "rien")).join(" / ")}</small>` : ""}</div>`;
     }).join("");
   } else {
-    const t = E.phrase(st).t, k = c.list.length === 3 ? c.pick : st.next.sym; // le symbole de la carte suivante dit quelle ligne on lit
-    b = [0, 1, 2].map((i) => (i === k ? `<div class="band cur ${size(t)}">${sym(i)}<span>${fill(t)}</span></div>` : `<div class="band slim">${sym(i)}</div>`)).join("");
+    const t = E.phrase(st).t;
+    b = `<div class="band cur ${size(t)}"><span>${fill(t)}</span></div>`;
   }
-  put("#g-card", b ? `<div class="front v${v} ${rev ? "rev" : ""}" data-rid="${st.rid}"><span class="val">${c.flash ? "Éclair, 1 point" : pts(c.v)}</span>${b}</div><span class="time" hidden></span>` : `<div class="hiddencard" data-rid="${st.rid}">${back(c)}<p>${c.flash ? "4 phrases à finir à toute vitesse" : `Carte à ${pts(c.v)}`}</p></div><span class="time" hidden></span>`);
+  put("#g-card", b ? `<div class="front v${v} ${rev ? "rev" : ""}" data-rid="${st.rid}"><span class="val">${c.flash ? "Éclair · 1 point" : `${Array.from({ length: c.v }, () => sock("#FFFEFA")).join("")}${pts(c.v)}`}</span>${b}</div><span class="time" hidden></span>` : `<div class="hiddencard" data-rid="${st.rid}">${back(c)}<p>${c.flash ? "Quatre phrases à finir à toute vitesse" : `Carte à ${pts(c.v)}`}</p></div><span class="time" hidden></span>`);
   put("#g-next", `${back(st.next)}<p>La suivante<b>${st.next.flash ? "Éclair" : pts(st.next.v)}</b></p>`);
 }
 
@@ -335,12 +345,13 @@ const spokeMood = () => (st.card.flash || (st.go && net.now() >= st.go) ? "happy
 
 function drawReveal() {
   const c = st.card, done = rv.done, n = E.stake(st), lost = E.stake({ ...st, ok: false });
-  const v = !done ? "" : st.ok ? `<div class="verdict ok"><b>${c.flash ? "Éclair réussi !" : "La paire !"}</b><span>${duo() ? `${pts(c.v)} de plus` : trio() ? `${n} pénalité${s(n)} pour ${tname(st.turn)}` : `${pts(n)} en jeu`}</span></div>`
+  const v = !done ? `<div class="verdict wait"><b>Alors…</b></div>` : st.ok ? `<div class="verdict ok"><b>${c.flash ? "Éclair réussi !" : "Pile pareil !"}</b><span>${duo() ? `${pts(c.v)} de plus` : trio() ? `${n} pénalité${s(n)} pour ${tname(st.turn)} ?` : `${pts(n)} en jeu`}</span></div>`
     : `<div class="verdict ko"><b>Dépareillés !</b><span>${duo() ? (st.lives > 1 ? `Encore ${st.lives - 1} raté${s(st.lives - 1)} possible${s(st.lives - 1)}` : "C'était le dernier raté") : lost ? (trio() ? `${tname(st.turn)} échappe à ${lost} pénalité${s(lost)}` : `${pts(lost)} de perdu${s(lost)}`) : "La carte est perdue"}</span></div>`;
   const mood = !done ? "wait" : st.ok ? "happy" : "alone";
-  const list = st.voice ? `<ul class="thinkers">${st.answering.length ? st.answering.map((u) => `<li>${face(u, mood)}<span>${name(u)}</span></li>`).join("") : `<li class="team-heads">${crew(st.turn, mood)}</li>`}</ul>`
-    : c.flash ? `<ul class="thinkers">${st.answering.map((u) => `<li>${face(u, mood)}<span>${name(u)}</span></li>`).join("")}</ul>`
-    : `<ul class="answers">${st.answering.map((u, i) => { const see = i < rv.n; return `<li class="${see ? "see" : ""}">${face(u, see ? mood : "done")}<span class="who">${name(u)}</span><span class="ans ${see && !st.ans[u][0] ? "none" : ""}">${see ? esc(st.ans[u][0] || "pas de réponse") : "?"}</span></li>`; }).join("")}</ul>`;
+  const row = (l) => `<ul class="thinkers">${l}</ul>`, one = (u) => `<li>${face(u, mood)}<span>${name(u)}</span></li>`;
+  const list = st.voice ? row(st.answering.length ? st.answering.map(one).join("") : `<li class="team-heads">${crew(st.turn, mood)}</li>`)
+    : c.flash ? row(st.answering.map(one).join(""))
+    : `<ul class="answers n${st.answering.length}">${st.answering.map((u, i) => { const see = i < rv.n; return `<li class="${see ? "see" : ""}">${face(u, see ? mood : "done")}<div class="say-it"><span class="who">${name(u)}</span><span class="ans ${see && !st.ans[u][0] ? "none" : ""}">${see ? esc(st.ans[u][0] || "pas de réponse") : "<i></i><i></i><i></i>"}</span></div></li>`; }).join("")}</ul>`;
   put("#g-main", v + list);
   if (!done) return drawBar("…", "");
   let h; const judge = mayJudge() && !duo();
@@ -348,15 +359,29 @@ function drawReveal() {
   if (!st.ok) h = `<button class="btn grow" data-do="next">${duo() ? (st.lives > 1 ? "Carte suivante" : "Voir le score") : trio() ? "Juge suivant" : "Équipe suivante"}</button>${near}`;
   else if (mayBet()) {
     h = duo() ? `<button class="btn grow" data-do="more">Carte suivante</button>`
-      : `<div class="bet"><button class="btn bankit" data-do="bank"><b>${trio() ? "On s'arrête" : "Encaisser"}</b><span>${trio() ? `${n} pénalité${s(n)} au Juge` : pts(n)}</span></button><button class="btn dare" data-do="more"><b>Tenter</b><span>${st.next.flash ? "une carte Éclair" : `une carte à ${pts(st.next.v)}`}</span></button></div><small class="risk">${trio() ? "Si vous ratez, le Juge s'en sort sans rien." : `Si vous ratez, vous perdez ${n > 1 ? `les ${n} points` : "le point"}.`}</small>${near}`;
+      : `<div class="bet"><button class="btn bankit" data-do="bank"><b>${trio() ? "On s'arrête" : "Encaisser"}</b><span>${trio() ? `${n} pénalité${s(n)}` : pts(n)}</span></button><button class="btn dare" data-do="more">${back(st.next)}<span><b>Tenter</b>${st.next.flash ? "une Éclair" : pts(st.next.v)}</span></button></div><small class="risk">${trio() ? "Raté ? Le Juge s'en sort sans rien." : `Raté ? Vous perdez ${n > 1 ? `les ${n} points` : "le point"}.`}</small>${near}`;
   } else h = `<span class="grow">${trio() ? names(st.answering) : tname(st.turn)} hésitent : encaisser, ou tenter la suivante ?</span>${near}`;
   drawBar(h, h);
 }
 
 function drawEnd() {
-  put("#g-main", `<div class="final"><div class="lineup">${winners()}</div><h2>${endTitle()}</h2></div>${pearls()}`);
-  const h = isBoss() ? `<button class="btn ghost" data-do="lobby">Changer les équipes</button><button class="btn grow" data-do="again">Rejouer</button>` : `<span class="grow">${name(boss())} peut relancer une partie.</span>`;
+  const sc = st.tm[0].pts, best = endBest;
+  const prize = E.awards(st).map((a) => a.id === "twins" ? `<li><span class="two">${a.u.map((u) => face(u, "happy")).join("")}</span><span><b>Les inséparables</b><br>${names(a.u)}, ${a.g} réponses pareilles sur ${a.n}</span></li>`
+    : `<li><span class="two">${a.id === "serie" ? back({ v: Math.min(3, a.n), sym: 0 }) : card1(3)}</span><span><b>${a.id === "serie" ? "La plus belle série" : "Le raté le plus cher"}</b><br>${trio() ? (a.id === "serie" ? `Contre ${tname(a.t)}` : `${tname(a.t)} l'a échappé belle`) : duo() ? "Vous deux" : tname(a.t)}, ${a.id === "serie" ? `${a.n} cartes d'affilée` : `${trio() ? `${a.n} pénalité${s(a.n)}` : pts(a.n)} envolé${trio() ? "e" : ""}${s(a.n)}`}</span></li>`).join("");
+  const wins = st.mode === "teams" && st.games.length > 1 ? st.tm.map((t) => [t.n, st.games.filter((g) => g.mode === "teams" && g.win === t.n).length]) : [];
+  const sub = trio() ? `${tname(st.win)} a reçu ${st.tm[st.win].pen} pénalités.` : duo() ? `${RATE.find(([n]) => sc >= n)[1]}${best ? (sc > best ? ` Nouveau record, l'ancien était de ${best}.` : ` Votre record : ${best}.`) : ""}` : st.tm.map((t, i) => `${tname(i)} ${t.pts}`).join(" · ");
+  put("#g-main", `<div class="final"><div class="podium"><div class="lineup">${winners()}</div></div><h2>${endTitle()}</h2><p>${sub}</p></div>
+  ${prize ? `<ul class="prizes">${prize}</ul>` : ""}${wins.length ? `<div class="tally">${wins.map(([n, w]) => `<span style="--tc:${E.TEAMS[n].c}">${sock(E.TEAMS[n].c, E.TEAMS[n].pat)}${w}</span>`).join("")}<small>parties gagnées</small></div>` : ""}${(st.log || []).length ? `<details class="played"><summary>Revoir les cartes jouées</summary>${pearls()}</details>` : ""}`);
+  const h = isBoss() ? `<button class="btn ghost" data-do="lobby">Équipes</button><button class="btn grow" data-do="again">Rejouer</button>` : `<span class="grow">${name(boss())} peut relancer une partie.</span>`;
   drawBar(h, h);
+}
+let endBest = 0;
+function finale(live) {
+  endSeen = st.gid; const sc = st.tm[0].pts;
+  if (duo()) { endBest = +store.get("duo") || 0; if (sc > endBest) store.set("duo", sc); drawEnd(); }
+  if (!live) return;
+  scrollTo(0, 0); sfx(duo() && sc < 4 ? "lose" : "win"); buzz([60, 60, 60, 60, 200]);
+  confetti(document.body, trio() || duo() ? COLORS.slice(0, 4) : [tcolor(st.win), "#FFFEFA"]);
 }
 
 let barKey = "";
@@ -373,64 +398,62 @@ function drawTime() {
 }
 
 // ---------- fenêtres ----------
+let asked = null;
+function ask(title, text, yes) { // une question du jeu, à la place des fenêtres grises du navigateur
+  $("#ask").innerHTML = `<h2>${title}</h2><p>${text}</p><div class="row two-btn"><button class="btn ghost" data-do="no">Annuler</button><button class="btn grow" data-do="yes">${yes}</button></div>`;
+  $("#ask").showModal(); return new Promise((r) => (asked = r));
+}
+const reply = (v) => { const f = asked; asked = null; if ($("#ask").open) $("#ask").close(); f && f(v); };
+$("#ask").addEventListener("close", () => reply(false));
 function dialog(h) { $("#dlg-in").innerHTML = fr(h); if (!$("#dlg").open) $("#dlg").showModal(); $("#dlg").scrollTop = 0; }
-function rules() {
-  dialog(`<h2>Comment on joue ?</h2><div class="lineup">${[0, 1, 2, 3].map((i) => puppet({ ...E.TEAMS[i >> 1], hat: i, mood: "happy" })).join("")}</div>
-  <p>Dans ton équipe, vous devez tous donner <b>exactement la même réponse</b>, sans vous concerter. Ne cherche pas la meilleure : cherche celle des autres.</p>
-  <ol><li>L'équipe suivante <b>lit la phrase</b> à voix haute.</li>
-  <li>Vous réfléchissez en silence, puis <b>« 1, 2, 3 »</b> et vous répondez tous en même temps (ou vous écrivez en secret, au choix).</li>
-  <li><b>Pareil ?</b> La carte est gagnée. <b>Encaissez</b>, ou <b>tentez la suivante</b> : on voit déjà combien elle vaut.</li>
-  <li><b>Raté ?</b> Vous perdez toutes les cartes de ce tour, et c'est à l'équipe suivante.</li></ol>
-  <p><b>Première équipe à ${st ? st.opts.goal : 7} points</b>, elle gagne.</p>
-  <h3>Les cartes</h3>
-  <div class="cards">${back({ v: 1, sym: 0 })}${back({ v: 2, sym: 1 })}${back({ v: 3, sym: 2 })}${back({ v: 1, flash: true, sym: 0 })}</div>
-  <p><b>1, 2 ou 3 points :</b> plus c'est dur de tomber d'accord, plus ça rapporte.</p>
-  <p><b>Éclair, 1 point :</b> quatre phrases d'affilée, du tac au tac, sans décompte et sans une seule faute.</p>
-  <h3>Bon à savoir</h3>
-  <p><b>Le joker :</b> rendez une carte déjà encaissée, et l'un de vous dit la première lettre de son mot. Interdit sur les choix et les chiffres.</p>
-  <p><b>La parlote :</b> « Facile ! » ou « Vide ta tête », c'est permis. Un indice, non.</p>
-  <p><b>Équipes inégales :</b> l'équipe la plus nombreuse laisse un joueur se reposer, chacun son tour.</p>
-  <p><b>À 3 :</b> le Juge lit la phrase aux deux autres. S'ils disent pareil, il prend une pénalité. À ${E.PENALTIES}, il a perdu.</p>
-  <p><b>À 2 :</b> vous jouez ensemble, le plus de points possible avant ${E.LIVES} ratés.</p>
-  <p><b>En écrivant :</b> les majuscules, les accents, « le » ou « un », le pluriel et les petites fautes ne comptent pas.</p>
-  <button class="btn" data-do="close">Compris</button>`);
+// Les règles, une image à la fois
+let page = 0;
+function rules(k = 0) {
+  const P = (i, mood) => puppet({ ...E.TEAMS[i >> 1], hat: i, mood }), say = (t) => `<b class="bub">${t}</b>`, goal = st && st.opts ? st.opts.goal : 7;
+  const pages = [
+    ["Dites pareil", `<div class="demo"><div class="front v1 mini"><div class="band cur"><span>Un truc qui colle&nbsp;: <span class="blank"></span></span></div></div><div class="duo"><div>${say("la glu")}${P(0, "happy")}</div><div>${say("la glu")}${P(1, "happy")}</div></div></div>`,
+      `Une phrase à finir. Toute ton équipe doit donner <b>la même réponse</b>, sans se concerter. Ne cherche pas la meilleure&nbsp;: cherche celle des autres.`],
+    ["1, 2, 3 !", `<div class="demo"><div class="duo"><div>${say("Un fruit…")}${P(2, "happy")}</div><div>${P(0, "done")}</div><div>${P(1, "done")}</div></div></div>`,
+      `L'équipe suivante <b>lit la phrase</b> à voix haute. Vous réfléchissez en silence. À trois, vous répondez <b>tous en même temps</b>.<br><small>Ou chacun écrit en secret sur son téléphone&nbsp;: c'est au choix, au salon.</small>`],
+    ["Encaisser ou tenter ?", `<div class="demo"><div class="fil"><svg viewBox="0 0 100 12" preserveAspectRatio="none"><path d="M0 1Q50 13 100 1" fill="none" stroke="#22203A" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><i class="mc v1">1</i><i class="mc v2">2</i><b class="tag pot">3 points en jeu</b></div><div class="bet"><span class="btn bankit"><b>Encaisser</b></span><span class="btn dare"><b>Tenter</b></span></div></div>`,
+      `<b>Pareil&nbsp;?</b> La carte pend au fil à linge. Encaissez les points, ou tentez la carte suivante.<br><b>Raté&nbsp;?</b> Tout ce qui pend au fil tombe, et c'est à l'équipe suivante.`],
+    [`Premiers à ${goal} points`, `<div class="demo"><div class="cards">${back({ v: 1, sym: 0 })}${back({ v: 2, sym: 1 })}${back({ v: 3, sym: 2 })}${back({ v: 1, flash: true, sym: 0 })}</div></div>`,
+      `Une carte vaut <b>1, 2 ou 3 points</b>&nbsp;: plus c'est dur de tomber d'accord, plus ça rapporte.<br><b>Éclair</b>&nbsp;: quatre phrases d'affilée, du tac au tac, sans une seule faute.`],
+  ];
+  page = Math.max(0, Math.min(pages.length - 1, k)); const [t, d, x] = pages[page], last = page === pages.length - 1;
+  dialog(`<div class="pg">${d}<h2>${t}</h2><p>${x}</p></div>
+  ${last ? `<details class="more"><summary>Les petits détails</summary><div class="stack">
+  <p><b>Le joker&nbsp;:</b> rendez une carte déjà encaissée, et l'un de vous dit la première lettre de son mot. Interdit sur les choix et les chiffres.</p>
+  <p><b>La parlote&nbsp;:</b> « Facile ! » ou « Vide ta tête », c'est permis. Un indice, non.</p>
+  <p><b>Équipes inégales&nbsp;:</b> dans la plus nombreuse, un joueur se repose à chaque carte.</p>
+  <p><b>À 3&nbsp;:</b> le Juge lit la phrase aux deux autres. S'ils disent pareil, il prend une pénalité. À ${E.PENALTIES}, il a perdu.</p>
+  <p><b>À 2&nbsp;:</b> vous jouez ensemble, le plus de points possible avant ${E.LIVES} ratés.</p>
+  <p><b>En écrivant&nbsp;:</b> les majuscules, les accents, « le » ou « un », le pluriel et les petites fautes ne comptent pas.</p></div></details>` : ""}
+  <div class="pied"><div class="dots" aria-label="Page ${page + 1} sur ${pages.length}">${pages.map((_, i) => `<i class="${i === page ? "on" : ""}"></i>`).join("")}</div>
+  <div class="row two-btn">${page ? `<button class="btn ghost" data-page="${page - 1}">Retour</button>` : `<button class="btn ghost" data-do="close">Fermer</button>`}${last ? `<button class="btn grow" data-do="close">C'est compris</button>` : `<button class="btn grow" data-page="${page + 1}">Suivant</button>`}</div></div>`);
 }
 function menu() {
   const teams = st.mode === "teams" && !st.solo ? st.tm.map((t, i) => `<p><b>${tname(i)} :</b> ${t.m.map((u) => name(u) + (online(u) ? "" : " (absent)")).join(", ")}</p>`).join("") : "";
   dialog(`<h2>${SOLO ? "Pause" : `Partie ${esc(code)}`}</h2>${teams}
-  <button class="btn" data-do="close">Reprendre</button>${TELE ? "" : `<button class="btn ghost" data-do="share">Inviter des amis</button>`}<button class="btn ghost" data-do="rules">Règles</button>
+  <button class="btn" data-do="close">Reprendre</button>${TELE ? "" : `<button class="btn ghost" data-do="share">Inviter des amis</button>`}<button class="btn ghost" data-do="rules">Comment on joue ?</button>
   <button class="btn ghost" data-do="mute">${isMuted() ? "Remettre le son" : "Couper le son"}</button>${TELE ? `<button class="btn ghost" data-do="music">${isMusic() ? "Couper la musique" : "Remettre la musique"}</button>` : `${hasTv() ? "" : `<button class="btn ghost" data-do="tvhelp">Ajouter une télé ou une tablette</button>`}`}
-  ${isBoss() && st.phase !== "lobby" ? `<button class="btn ghost" data-do="lobby">Arrêter et revenir au salon</button>` : ""}<button class="btn ghost" data-do="quit">Quitter</button>${pearls()}`);
+  ${isBoss() && st.phase !== "lobby" ? `<button class="btn ghost" data-do="lobby">Arrêter et revenir au salon</button>` : ""}<button class="btn ghost" data-do="quit">Quitter la partie</button>${(st.log || []).length ? `<details class="played"><summary>Les cartes déjà jouées</summary>${pearls()}</details>` : ""}`);
 }
 function tvhelp() {
   dialog(`<h2>Sur grand écran</h2><p>Les cartes et les scores s'affichent en grand, avec les sons et la musique.</p>
   <ol><li>Sur la télé ou la tablette, ouvre le navigateur à l'adresse<br><b class="addr">${esc(tvAddress())}</b></li><li>Tape le code <b>${esc(code)}</b>.</li></ol>
   <button class="btn" data-do="close">Compris</button><button class="btn ghost" data-do="betv">Cet appareil sera le grand écran</button>`);
 }
-const pearls = () => ((st.log || []).length ? `<h3>Les cartes jouées</h3><ul class="hist">${[...st.log].reverse().map((l) => `<li class="${l.ok ? "ok" : "ko"}"><em>${l.ok ? "✓" : "✗"}</em><span>${l.p.map((p, k) => (l.p.length > 1 && l.a && k > l.good ? "" : `${fill(E.parse(p).t)}${l.a ? ` <b>${l.a.map((a) => esc(a[k] || "rien")).join(" / ")}</b>` : ""}`)).filter(Boolean).join("<br>")}</span></li>`).join("")}</ul>` : "");
+const pearls = () => ((st.log || []).length ? `<ul class="hist">${[...st.log].reverse().map((l) => `<li class="${l.ok ? "ok" : "ko"}"><em>${l.ok ? "✓" : "✗"}</em><span>${l.p.map((p, k) => (l.p.length > 1 && l.a && k > l.good ? "" : `${fill(E.parse(p).t)}${l.a ? ` <b>${l.a.map((a) => esc(a[k] || "rien")).join(" / ")}</b>` : ""}`)).filter(Boolean).join("<br>")}</span></li>`).join("")}</ul>` : "");
 const winners = () => (trio() ? st.tm.map((t, i) => (i === st.win ? "" : face(t.n, "wow"))).join("") + face(st.tm[st.win].n, "alone") : crew(st.win, "wow"));
 const endTitle = () => (trio() ? `${names(st.tm.filter((_, i) => i !== st.win).map((t) => t.n))} gagnent !` : duo() ? pts(st.tm[0].pts) : `${tname(st.win)} gagnent !`);
 const RATE = [[25, "Vous partagez le même cerveau."], [16, "Impressionnant. On dirait des jumeaux."], [9, "Belle paire !"], [4, "Pas mal, il y a de l'entente."], [0, "Vous venez de vous rencontrer ?"]];
-function endDialog() {
-  const first = endSeen !== st.gid; endSeen = st.gid;
-  const best = +store.get("duo") || 0, sc = st.tm[0].pts; if (duo() && first && sc > best) store.set("duo", sc);
-  const prize = E.awards(st).map((a) => a.id === "twins" ? `<li><span class="two">${a.u.map((u) => face(u, "happy")).join("")}</span><span><b>Les inséparables</b><br>${names(a.u)}, ${a.g} réponses pareilles sur ${a.n}</span></li>`
-    : `<li><span class="two">${a.id === "serie" ? back({ v: Math.min(3, a.n), sym: 0 }) : card1(3)}</span><span><b>${a.id === "serie" ? "La plus belle série" : "Le raté le plus cher"}</b><br>${trio() ? (a.id === "serie" ? `Contre ${tname(a.t)}` : `${tname(a.t)} l'a échappé belle`) : duo() ? "Vous deux" : tname(a.t)}, ${a.id === "serie" ? `${a.n} cartes d'affilée` : `${trio() ? `${a.n} pénalité${s(a.n)}` : pts(a.n)} envolé${trio() ? "e" : ""}${s(a.n)}`}</span></li>`).join("");
-  const wins = st.mode === "teams" ? st.tm.map((t) => [t.n, st.games.filter((g) => g.mode === "teams" && g.win === t.n).length]) : [];
-  dialog(`<div class="lineup">${winners()}</div><h2>${endTitle()}</h2>
-  <p>${trio() ? `${tname(st.win)} a reçu ${st.tm[st.win].pen} pénalités.` : duo() ? `${RATE.find(([n]) => sc >= n)[1]}${best ? (sc > best ? ` Nouveau record, l'ancien était de ${best}.` : ` Votre record : ${best}.`) : ""}` : st.tm.map((t, i) => `${tname(i)} : ${t.pts}`).join(" · ")}</p>
-  ${prize ? `<ul class="prizes">${prize}</ul>` : ""}
-  ${st.games.length > 1 && wins.length ? `<div class="tally">${wins.map(([n, w]) => `<span style="--tc:${E.TEAMS[n].c}">${sock(E.TEAMS[n].c, E.TEAMS[n].pat)}${w}</span>`).join("")}<small>parties gagnées</small></div>` : ""}
-  ${isBoss() ? `<button class="btn" data-do="again">Rejouer</button><button class="btn ghost" data-do="lobby">Changer les équipes</button>` : `<p>${name(boss())} peut relancer une partie.</p>`}
-  <button class="btn ghost" data-do="close">Fermer</button>${pearls()}`);
-  if (first) { sfx(duo() && sc < 4 ? "lose" : "win"); confetti($("#dlg"), trio() || duo() ? COLORS.slice(0, 4) : [tcolor(st.win), "#FFFEFA"]); }
-}
 async function share() {
   const url = link(code);
   try {
     if (navigator.share && matchMedia("(pointer:coarse)").matches) await navigator.share({ title: "Pile Pareil", text: `Viens jouer à Pile Pareil ! Code : ${code}`, url });
     else { await navigator.clipboard.writeText(url); toast("Lien copié. Envoie-le à tes amis."); }
-  } catch (e) { if (e.name !== "AbortError") prompt("Copie ce lien :", url); }
+  } catch (e) { if (e.name !== "AbortError") dialog(`<h2>Le lien de la partie</h2><input class="copy" readonly value="${esc(url)}" aria-label="Lien de la partie"><button class="btn" data-do="close">Fermer</button>`); }
 }
 
 // ---------- clics ----------
@@ -442,7 +465,7 @@ function answer(t) {
 }
 function full() { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else if (d.documentElement.requestFullscreen) d.documentElement.requestFullscreen().catch(() => {}); }
 const DO = {
-  rules, menu, tvhelp, share, quit, full,
+  rules: () => rules(0), menu, tvhelp, share, quit, full,
   close: () => $("#dlg").close(),
   mute: () => { setMuted(!isMuted()); menu(); },
   music: () => { setMusic(!isMusic()); menu(); },
@@ -450,9 +473,10 @@ const DO = {
   mix: () => act("mix"), bots: () => act("bots"), nobots: () => act("nobots"),
   start: () => act("start"),
   again: () => { $("#dlg").close(); if (SOLO) act("start", { solo: st.tm.length }); else if (E.startProblem(st, online)) act("lobby"); else act("start"); },
-  lobby: () => { if (st.phase === "end" || confirm("Arrêter la partie pour tout le monde ?")) { if ($("#dlg").open) $("#dlg").close(); act("lobby"); } },
+  yes: () => reply(true), no: () => reply(false),
+  lobby: async () => { if (st.phase === "end" || (await ask("Arrêter la partie ?", SOLO ? "Les scores seront perdus." : "Tout le monde revient au salon.", "Arrêter"))) { if ($("#dlg").open) $("#dlg").close(); act("lobby"); } },
   edit: () => { editing = true; barKey = ""; renderGame(); const i = $("#ans-in"); if (i) i.focus(); },
-  joker: () => { if (st.voice) { if (confirm("Rendre votre plus petite carte gagnée, pour que l'un de vous dise la première lettre de son mot ?")) move("joker"); } else { joker = true; barKey = ""; renderGame(); $("#joker-in").focus(); } },
+  joker: async () => { if (st.voice) { if (await ask("Jouer un joker ?", "Vous rendez votre plus petite carte gagnée, et l'un de vous dit la première lettre de son mot.", "Jouer le joker")) move("joker"); } else { joker = true; barKey = ""; renderGame(); $("#joker-in").focus(); } },
   reveal: () => move("reveal"), go: () => move("go"), fix: () => move("fix"), bank: () => move("bank"), more: () => move("more"), next: () => move("next"),
 };
 let sayAt = 0;
@@ -463,6 +487,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.do) DO[d.do]();
+  else if (d.page) { play("tap"); rules(+d.page); }
   else if (d.seat) { play("tap"); act("seat", { team: +d.seat }); }
   else if (d.solo) act("start", { solo: +d.solo });
   else if (d.choose) { play("tap"); move("choose", { i: +d.choose }); }
@@ -494,6 +519,8 @@ $("#btn-create").onclick = () => enter(true);
 // ---------- démarrage ----------
 const T0 = E.TEAMS;
 $("#home-line").innerHTML = [0, 0, 1, 1, 2, 3, 3].map((i, k) => sock(T0[i].c, T0[i].pat, "k" + k)).join("");
+$("#btn-solo").innerHTML = icon("one") + "Un seul écran"; $("#btn-tele").innerHTML = icon("tv") + "Télé, tablette"; $("#home-help").innerHTML = icon("help") + "Règles"; $("#home-games").innerHTML = icon("games") + "Nos jeux";
+for (const [q, n] of [["#lobby [data-do=quit]", "back"], ["#lobby [data-do=rules]", "help"], ["#lobby [data-do=share]", "share"]]) $(q).insertAdjacentHTML("afterbegin", icon(n));
 $("#home-heads").innerHTML = [0, 1, 2, 3, 4].map((i) => puppet({ ...T0[[0, 0, 2, 1, 1][i]], hat: [0, 1, 4, 7, 10][i], mood: i === 2 ? "alone" : "happy" })).join("");
 $("#in-name").value = store.get("name") || "";
 const invite = (params.get("r") || "").toUpperCase().slice(0, 4), valid = /^[A-Z]{4}$/.test(invite);
@@ -501,7 +528,7 @@ $("#in-code").value = invite || store.get(ROOM) || "";
 document.body.classList.toggle("tv", TELE); document.body.classList.toggle("solo", SOLO); document.body.classList.toggle("fast", FAST);
 const lq = (o) => "?" + query({ local: LOCAL && !SOLO ? "tele" : null, ...o });
 $("#btn-tele").href = lq({ tele: true }); $("#btn-solo").href = "?solo";
-if (TELE && !SOLO) { $("#btn-tele").hidden = true; $("#btn-create").textContent = "Nouvelle partie sur cet écran"; $("#btn-join").textContent = "Afficher"; $("#btn-create").classList.remove("ghost"); $("#home-form").prepend($("#btn-create")); $("#home .lead").textContent = "Les cartes s'affichent ici, et chacun a son téléphone."; $("#btn-solo").textContent = "Jouer sans téléphone"; }
+if (TELE && !SOLO) { $("#btn-tele").hidden = true; $("#btn-create").textContent = "Nouvelle partie sur cet écran"; $("#btn-join").textContent = "Afficher"; $("#home .lead").textContent = "Les cartes s'affichent ici, et chacun a son téléphone."; $("#btn-solo").innerHTML = icon("one") + "Jouer sans téléphone"; }
 else if (valid) { document.body.classList.add("invited"); $("#home .lead").innerHTML = `On t'attend dans la partie <b>${invite}</b>.`; $("#btn-join").textContent = "Entrer dans la partie"; }
 if (SOLO) { // pas de code ni de prénom : on arrive directement au choix des équipes
   $("#home").hidden = true;

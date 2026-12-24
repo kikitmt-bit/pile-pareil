@@ -90,7 +90,7 @@ ENGINE = r"""async () => {
     ok(st.phase === 'end', 'partie sans fin'); if (st.mode === 'teams') ok(st.tm[st.win].pts >= st.opts.goal, 'gagnant'); if (st.mode === 'trio') ok(st.tm[st.win].pen >= 5, 'perdant à 3');
     ok(Array.isArray(E.awards(st)), 'palmarès'); ok(JSON.stringify(st).length < 24000, 'état trop lourd : ' + JSON.stringify(st).length);
   }
-  { // version enfants, absents, chrono, joueurs de test
+  { // version enfants, absents, chrono, robots
     const mk = (n, o) => { const st = E.newRoom(), on = new Set('abcdef'.slice(0, n)), env = { boss: (u) => u === 'a', tv: () => false, now: 0, rand: R, online: (u) => on.has(u) }; [...on].forEach((u) => E.apply(st, env, u, { t: 'hi' })); E.apply(st, env, 'a', { t: 'opts', voice: false, ...o }); E.apply(st, env, 'a', { t: 'start' }); return { st, env, on }; };
     let vu = ''; for (let i = 0; i < 60; i++) { const { st } = mk(4, { kids: true }); vu += [...st.card.list, ...st.next.list].join(''); } ok(!vu.includes('^'), 'référence de grands en version enfants');
     let x = mk(4, {}); while (x.st.card.flash) x = mk(4, {}); const { st, env, on } = x; on.delete(st.answering[1]); E.apply(st, env, st.answering[0], { t: 'answer', rid: st.rid, list: ['x'] }); ok(st.phase === 'reveal' && !st.ok, 'un absent bloque la partie');
@@ -168,8 +168,8 @@ with sync_playwright() as p:
         w3[0].click("[data-do=joker]"); w3[0].fill("#joker-in", "p"); w3[0].click("#joker-form .btn"); w3[1].wait_for_selector(".joker"); assert "P" in w3[1].inner_text(".joker"); shot(w3[1], "7-joker"); assert state(a, code)["tm"][state(a, code)["turn"]]["pts"] == 1
         for q in w3: write(q, "pizza")
         w3[0].wait_for_selector("[data-do=more]"); a.evaluate(RIG, [0.36, *TXT2]); w3[0].click("[data-do=more]"); split(P); assert w3[0].get_attribute("#ans-in", "inputmode") == "decimal" and w3[0].locator("[data-do=joker]").count() == 0
-        write(w3[0], "7"); write(w3[1], "sept"); w3[0].wait_for_selector("[data-do=bank]"); w3[0].click("[data-do=bank]"); a.wait_for_selector("#dlg[open]"); a.wait_for_timeout(400); shot(a, "8-fin"); assert "gagnent" in a.inner_text("#dlg h2"); print("joker, prénoms, chiffres, victoire : ok")
-        a.click("#dlg [data-do=again]"); split(P); assert state(a, code)["phase"] == "play"; print("revanche : ok")
+        write(w3[0], "7"); write(w3[1], "sept"); w3[0].wait_for_selector("[data-do=bank]"); w3[0].click("[data-do=bank]"); a.wait_for_selector("body[data-phase=end]"); a.wait_for_timeout(400); shot(a, "8-fin"); assert "gagnent" in a.inner_text("#g-main h2"); print("joker, prénoms, chiffres, victoire : ok")
+        a.click("#g-bar [data-do=again]"); split(P); assert state(a, code)["phase"] == "play"; print("revanche : ok")
 
     if PART == "voix":
         c, code, P = table(["Alice", "Bruno", "Chloé", "David", "Emma"], ""); a = P["Alice"]; assert a.locator("[data-voice=true][aria-pressed=true]").count(), "à voix haute par défaut"
@@ -184,23 +184,23 @@ with sync_playwright() as p:
 
     if PART == "trio":
         c, code, P = table(["Alice", "Bruno", "Chloé"]); a = P["Alice"]; shot(a, "15-salon-trio"); a.click("[data-voice=false]"); a.wait_for_selector("[data-voice=false][aria-pressed=true]"); a.click("[data-do=start]"); n = 0
-        while not a.locator("#dlg[open]").count():
+        while not a.locator("body[data-phase=end]").count():
             w, r = split(P); assert len(w) == 2 and len(r) == 1; k = 4 if state(a, code)["card"].get("flash") else 1; n += 1; good = n % 4 != 3
             for i, q in enumerate(w): [write(q, "x1") if j < k - 1 or good or i == 0 else write(q, "autre") for j in range(k)]
             w[0].wait_for_selector(".verdict")
             if n == 1: shot(w[0], "15-trio")
             if good: w[0].click("[data-do=more]" if n % 5 == 1 else "[data-do=bank]")
             else: r[0].click("[data-do=next]")
-            a.wait_for_function("document.querySelector('#dlg').open || !document.querySelector('.verdict')"); assert n < 60
-        shot(a, "15-trio-fin"); assert "gagnent" in a.inner_text("#dlg h2"); print(f"à 3 avec le Juge : partie finie en {n} cartes")
+            a.wait_for_function("document.body.dataset.phase === 'end' || !document.querySelector('.verdict')"); assert n < 60
+        shot(a, "15-trio-fin"); assert "gagnent" in a.inner_text("#g-main h2"); print(f"à 3 avec le Juge : partie finie en {n} cartes")
 
     if PART == "duo":
         c, code, P = table(["Alice", "Bruno"]); a, b = P.values(); shot(a, "16-salon-duo"); a.click("[data-voice=false]"); a.wait_for_selector("[data-voice=false][aria-pressed=true]"); a.click("[data-do=start]"); n = 0
-        while not a.locator("#dlg[open]").count():
+        while not a.locator("body[data-phase=end]").count():
             split(P); k = 4 if state(a, code)["card"].get("flash") else 1; n += 1; good = n % 3 != 0
             for i, q in enumerate((a, b)): [write(q, "x1") if j < k - 1 or good or i == 0 else write(q, "autre") for j in range(k)]
-            a.wait_for_selector(".verdict"); a.click("[data-do=more]" if good else "[data-do=next]"); a.wait_for_function("document.querySelector('#dlg').open || !document.querySelector('.verdict')"); assert n < 40
-        shot(a, "16-duo-fin"); assert n == 9 and "point" in a.inner_text("#dlg h2"); print("à 2, ensemble, trois ratés : ok")
+            a.wait_for_selector(".verdict"); a.click("[data-do=more]" if good else "[data-do=next]"); a.wait_for_function("document.body.dataset.phase === 'end' || !document.querySelector('.verdict')"); assert n < 40
+        shot(a, "16-duo-fin"); assert n == 9 and "point" in a.inner_text("#g-main h2"); print("à 2, ensemble, trois ratés : ok")
 
     if PART == "reprise":
         c, code, P = table(["Alice", "Bruno", "Chloé", "David"]); a, b, d = P["Alice"], P["Bruno"], P["David"]; a.click("[data-voice=false]"); a.wait_for_selector("[data-voice=false][aria-pressed=true]"); a.evaluate(RIG, [0.3, 0.4, 0.5, *TXT1, *TXT2]); a.click("[data-do=start]"); split(P)
@@ -213,18 +213,18 @@ with sync_playwright() as p:
 
     if PART == "bots":
         s, code = create("Solo", ctx(), "&rapide"); [s.click("[data-do=bots]") or s.wait_for_function(f"document.querySelectorAll('#players .p').length === {i + 2}") for i in range(3)]; assert "écrivant" in s.inner_text("#how-txt"); shot(s, "17-bots"); s.click("[data-do=start]"); t0, n = time.time(), 0
-        while not s.locator("#dlg[open]").count() and time.time() - t0 < 80:
+        while not s.locator("body[data-phase=end]").count() and time.time() - t0 < 80:
             if s.locator("#ans-in, [data-ans]").count(): write(s, "chat"); n += 1
             for x in ("bank", "next"):
                 if s.locator(f"#g-bar [data-do={x}]").count(): s.click(f"#g-bar [data-do={x}]")
             s.wait_for_timeout(120)
-        assert s.locator("#dlg[open]").count(), "la partie avec les joueurs de test ne finit pas"; print(f"seul avec des joueurs de test : partie finie en {time.time() - t0:.0f} s, {n} réponses")
+        assert s.locator("body[data-phase=end]").count(), "la partie avec les robots ne finit pas"; print(f"seul avec des robots : partie finie en {time.time() - t0:.0f} s, {n} réponses")
 
     if PART == "solo":  # un seul écran, sans téléphone
         for lab, wd, h, eq in [("tablette", 1180, 820, 3), ("telephone", 375, 667, 2)]:
             t = ctx(wd, h, 1).new_page(); t.set_default_timeout(12000); t.on("pageerror", lambda e: errors.append(str(e))); t.on("dialog", lambda d: d.accept()); t.goto(URL + "?solo&rapide"); t.wait_for_selector("[data-solo]"); shot(t, f"18-solo-{lab}"); fits(t, lab)
             t.evaluate(RIG, [0.3, 0.4, *TXT1, *FLASH]); t.click(f"[data-solo='{eq}']"); t.wait_for_selector(".front"); calm(t); n = 0; shot(t, f"18-jeu-{lab}"); fits(t, "jeu " + lab); inview(t, "[data-do=go]", "1, 2, 3")
-            while not t.locator("#dlg[open]").count():
+            while not t.locator("body[data-phase=end]").count():
                 n += 1; assert n < 120; good = n % 4 != 0; t.wait_for_selector("[data-do=go], [data-judge]")
                 if t.locator("[data-do=go]").count():
                     t.evaluate("() => { window.__n ??= Date.now; const d = window.__n; window.__o = (window.__o || 0) + 4000; Date.now = () => d.call(Date) + window.__o; }") if n > 1 else None; t.click("[data-do=go]"); t.evaluate("() => { const f = Date.now; window.__n ??= f; window.__o = (window.__o || 0) + 4000; const d = window.__n; Date.now = () => d.call(Date) + window.__o; }")
@@ -232,8 +232,8 @@ with sync_playwright() as p:
                 else:
                     if n == 2: shot(t, f"18-eclair-{lab}")
                     for i in range(4 if good else 1): t.wait_for_function(f"document.querySelectorAll('.vf .band:not(.hid)').length === {i + 1}"); t.wait_for_timeout(60); t.click(f"[data-judge='{int(good)}']")
-                t.wait_for_selector(".verdict"); inview(t, "#g-bar .btn", "boutons"); t.click("[data-do=bank]" if good and n % 3 else "[data-do=more]" if good else "[data-do=next]"); t.wait_for_function("document.querySelector('#dlg').open || !document.querySelector('.verdict')")
-            shot(t, f"18-fin-{lab}"); t.click("#dlg [data-do=again]"); t.wait_for_selector("[data-do=go], [data-judge]"); t.reload(); t.wait_for_selector("[data-do=go], [data-judge]"); print(f"sans téléphone sur {lab} : partie finie en {n} cartes, revanche, page rechargée : ok"); t.context.close()
+                t.wait_for_selector(".verdict"); inview(t, "#g-bar .btn", "boutons"); t.click("[data-do=bank]" if good and n % 3 else "[data-do=more]" if good else "[data-do=next]"); t.wait_for_function("document.body.dataset.phase === 'end' || !document.querySelector('.verdict')")
+            shot(t, f"18-fin-{lab}"); t.click("#g-bar [data-do=again]"); t.wait_for_selector("[data-do=go], [data-judge]"); t.reload(); t.wait_for_selector("[data-do=go], [data-judge]"); t.click("[data-do=menu]"); t.click("#dlg [data-do=quit]"); t.click("#ask [data-do=no]"); assert t.is_hidden("#ask") and t.is_visible("#game"); t.click("#dlg [data-do=quit]"); t.click("#ask [data-do=yes]"); t.wait_for_selector("#home:not([hidden])"); print(f"sans téléphone sur {lab} : partie finie en {n} cartes, revanche, page rechargée : ok"); t.context.close()
 
     if PART == "tele":
         c = ctx(1920, 1080, 1); tv = player("tele", None, c, "&tele"); tv.wait_for_timeout(500); shot(tv, "20-tv-accueil"); tv.click("#btn-create"); tv.wait_for_selector("#lobby:not([hidden])"); code = tv.inner_text("#lobby-code"); ph = {}
@@ -243,12 +243,12 @@ with sync_playwright() as p:
         tv.evaluate(RIG, [0.3, 0.2, 0.5, *TXT2, *FLASH]); k.click("[data-do=start]"); w, r = split(ph); calm(tv); shot(tv, "23-tv-ecrire"); shot(w[0], "23-tel-ecrire"); write(w[0], "Un vélo"); tv.wait_for_selector(".thinkers .ok"); assert "vélo" not in tv.content().lower(), "la télé montre une réponse avant l'heure"
         for q in w[1:]: write(q, "vélo")
         tv.wait_for_selector(".answers .see"); shot(tv, "24-tv-revele"); tv.wait_for_selector(".verdict.ok"); tv.wait_for_timeout(500); shot(tv, "25-tv-paire"); shot(w[0], "25-tel-paire")
-        for n, wd, h in [("hd", 1280, 720), ("vieille", 960, 540), ("tablette", 1180, 820), ("debout", 820, 1180)]: tv.evaluate("document.querySelectorAll('.answers li').length < 3 && document.querySelector('.answers').append(document.querySelector('.answers li').cloneNode(true))"); tv.set_viewport_size({"width": wd, "height": h}); shot(tv, "27-tv-" + n); fits(tv, "télé " + n); inview(tv, "#g-bar .btn", "boutons télé " + n); m = tv.evaluate("[document.querySelector('.verdict').getBoundingClientRect().top - document.querySelector('#g-turn').getBoundingClientRect().bottom, document.querySelector('#g-bar').getBoundingClientRect().top - document.querySelector('.answers li:last-child').getBoundingClientRect().bottom]"); assert min(m) > -2, f"trois réponses ne tiennent pas, télé {n} : {m}"
+        for n, wd, h in [("hd", 1280, 720), ("vieille", 960, 540), ("tablette", 1180, 820), ("debout", 820, 1180)]: tv.evaluate("document.querySelectorAll('.answers li').length < 3 && (document.querySelector('.answers').append(document.querySelector('.answers li').cloneNode(true)), document.querySelector('.answers').className = 'answers n3')"); tv.set_viewport_size({"width": wd, "height": h}); shot(tv, "27-tv-" + n); fits(tv, "télé " + n); inview(tv, "#g-bar .btn", "boutons télé " + n); m = tv.evaluate("[document.querySelector('.verdict').getBoundingClientRect().top - document.querySelector('#g-turn').getBoundingClientRect().bottom, document.querySelector('#g-bar').getBoundingClientRect().top - document.querySelector('.answers li:last-child').getBoundingClientRect().bottom]"); assert min(m) > -2, f"trois réponses ne tiennent pas, télé {n} : {m}"
         tv.set_viewport_size({"width": 1920, "height": 1080}); tv.click("[data-do=more]"); w, r = split(ph); calm(tv); shot(tv, "26-tv-eclair"); assert tv.locator(".hiddencard").count(), "la télé dévoile les phrases de l'éclair"
         for i, q in enumerate(w): write(q, "un", "deux", "autre" if i else "trois", "quatre")
         tv.wait_for_selector(".verdict.ko"); tv.wait_for_timeout(500); shot(tv, "26-tv-eclair-rate"); tv.click("[data-do=next]"); split(ph)
         z = c.new_page(); z.goto(URL + "tv/?r=" + code); z.wait_for_url("**/?tele&r=" + code); z.close(); tv.reload(); tv.wait_for_selector("#game:not([hidden])"); print("télé : salon, tirage, révélation, éclair, 5 tailles d'écran, télé rallumée : ok")
-        k.click("[data-do=menu]"); k.click("#dlg [data-do=lobby]"); k.wait_for_selector("[data-voice=true]"); k.click("[data-voice=true]"); k.wait_for_selector("[data-voice=true][aria-pressed=true]"); k.click("[data-do=start]"); tv.wait_for_selector("#game:not([hidden])"); calm(tv); tv.is_visible("#wake") and tv.click("#wake")
+        k.click("[data-do=menu]"); k.click("#dlg [data-do=lobby]"); k.wait_for_selector("#ask[open]"); k.wait_for_timeout(400); shot(k, "29-arreter"); k.click("#ask [data-do=yes]"); k.wait_for_selector("[data-voice=true]"); k.click("[data-voice=true]"); k.wait_for_selector("[data-voice=true][aria-pressed=true]"); k.click("[data-do=start]"); tv.wait_for_selector("#game:not([hidden])"); calm(tv); tv.is_visible("#wake") and tv.click("#wake")
         if tv.locator("[data-do=go]").count(): tv.click("[data-do=go]"); tv.wait_for_timeout(120); shot(tv, "28-tv-compte")
         tv.wait_for_selector("[data-judge]"); print("télé à voix haute : ok")
 

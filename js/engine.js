@@ -255,7 +255,7 @@ export function apply(st, env, uid, a) {
       else if (all.length === 2) { st.mode = "duo"; st.tm = [T(0, all)]; }
       else if (all.length === 3) { st.mode = "trio"; st.tm = shuffle(all, env.rand).map((u) => T(u, [u])); }
       else { st.mode = "teams"; st.tm = lobbyTeams(st, env.online).map((m, n) => T(n, m)).filter((t) => t.m.length); }
-      st.voice = !!solo || (st.opts.voice && !all.some((u) => isBot(st, u))); // un joueur de test ne sait pas parler
+      st.voice = !!solo || (st.opts.voice && !all.some((u) => isBot(st, u))); // un robot ne sait pas parler
       Object.assign(st, { gid: Math.floor(env.rand() * 1e9).toString(36), turn: Math.floor(env.rand() * st.tm.length), log: [], win: null, lives: LIVES, miss: null, next: null, say: null });
       newTurn(st, env);
       return true;
@@ -354,11 +354,11 @@ export function awards(st) {
   return out;
 }
 
-// ---------- joueurs de test ----------
+// ---------- robots ----------
 export const BOT_NAMES = ["Robert le Robot", "Bip-Bip", "Gégé 3000", "Mme Michu", "Le Grille-Pain", "Ordi-Nathalie", "Bidule", "R2-Dédé", "Zigouigoui", "Turbo Mémé", "Puce"];
 const BOT_WORDS = ["chocolat", "un chat", "la mer", "maman", "pizza", "Paris"];
 const human = (st, env, list) => list.some((u) => !isBot(st, u) && env.online(u));
-// Le coup qu'un joueur de test doit jouer maintenant, ou null. Il copie souvent son coéquipier, pour que la partie avance.
+// Le coup qu'un robot doit jouer maintenant, ou null. Il copie souvent son coéquipier, pour que la partie avance.
 export function botMove(st, env) {
   if (st.phase === "choose") { const u = st.readers.find((x) => isBot(st, x)); return u && !human(st, env, st.readers) ? { u, a: { t: "choose", rid: st.rid, i: Math.floor(env.rand() * 3) } } : null; }
   if (st.phase === "play" && !st.voice) {
