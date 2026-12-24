@@ -14,8 +14,8 @@ class H(http.server.SimpleHTTPRequestHandler):
 ICON = """<style>body{margin:0;width:512px;height:512px;overflow:hidden;background:#9ADCF7}.l{display:flex;justify-content:center;padding-top:74px}.l svg{width:250px;height:auto;margin:0 -10px;flex:none}</style><div class=l>PUPS</div>"""
 OG = """<style>body{margin:0;width:1200px;height:630px;overflow:hidden;background:#9ADCF7;color:#22203A;text-align:center;position:relative}
 .r{position:absolute;left:0;right:0;top:20px;border-top:6px solid #22203A;display:flex;justify-content:space-around;padding:0 20px}.r svg{height:104px;width:auto;margin-top:-4px}
-h1{font:400 158px/1 'Lilita One';margin:0;padding-top:136px}p{font:900 40px Nunito;margin:8px 0 0}.l{position:absolute;left:0;right:0;bottom:-14px;display:flex;justify-content:center}.l svg{width:200px;height:auto;margin:0 4px}</style>
-<div class=r>SOCKS</div><h1>Pile Pareil</h1><p>Une phrase à finir, et tout le monde doit dire pareil.</p><div class=l>PUPS</div>"""
+h1{font:400 200px/1 'Lilita One';margin:0;padding-top:104px}p{font:900 40px Nunito;margin:18px 0 0}.l{position:absolute;left:0;right:0;bottom:-14px;display:flex;justify-content:center}.l svg{width:200px;height:auto;margin:0 4px}</style>
+<div class=r>SOCKS</div><h1>Chips</h1><p>Vous dites la même chose ? Chips !</p><div class=l>PUPS</div>"""
 
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(H, directory=str(ROOT)))
 threading.Thread(target=srv.serve_forever, daemon=True).start()

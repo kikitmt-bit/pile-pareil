@@ -1,4 +1,6 @@
-# Pile Pareil
+# Chips
+
+(Le jeu s'appelait Pile Pareil jusqu'au 24/12/2026 : le dépôt, l'adresse et l'identifiant interne `pile-pareil` n'ont pas changé.)
 
 Un jeu d'équipes pour la famille : une phrase à finir (« Patrick ___ », « Un robot célèbre », « Papi ou mamie ? »), et toute l'équipe doit donner la même réponse sans se concerter.
 

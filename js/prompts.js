@@ -1,4 +1,4 @@
-// Les phrases des cartes, toutes écrites pour Pile Pareil.
+// Les phrases des cartes, toutes écrites pour Chips.
 // LA RÈGLE (Kiki, 23/12) : simple, oui ; évident, non. Une carte n'a sa place ici que si deux personnes autour de la table
 // peuvent répondre deux choses différentes. « Ali Baba et les quarante ___ » : tout le monde dit pareil, il n'y a pas de jeu, poubelle.
 // Le mieux : les cartes où chaque génération a sa réponse (« Patrick ___ », « Un robot célèbre »).

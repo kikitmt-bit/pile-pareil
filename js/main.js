@@ -323,7 +323,7 @@ function drawPlay() {
     info = c.flash ? (mayJudge() && !asks ? "<b>Lisez, jugez, enchaînez !</b>" : "<b>Du tac au tac !</b> Répondez ensemble dès que la phrase est lue.")
       : !st.go ? (st.solo ? (duo() ? "Lisez la phrase dans votre tête, sans rien dire." : `<b>${tname((st.turn + 1) % st.tm.length)} lisent</b> la phrase à voix haute.`) : st.readers.includes(me) ? `<b>Lis la phrase à voix haute</b> ${trio() ? `à ${them}` : `aux ${them.replace(/^Les /, "")}`}.` : answering() ? "Pense à la réponse que les autres vont dire. <b>Chut !</b>" : rest ? "Tu te reposes sur cette carte : ton équipe a un joueur de plus." : `${names(st.readers) || "L'autre équipe"} li${st.readers.length > 1 ? "sent" : "t"} la phrase.`)
       : spoke ? (mayJudge() && !asks ? "Ont-ils tous dit <b>exactement</b> la même chose ?" : "Alors, pareil ?") : "";
-    if (spoke && mayJudge()) h = `<button class="btn yes grow" data-judge="1">${c.flash && st.k < 3 ? "Pareil, suivante" : "Pareil !"}</button><button class="btn no grow" data-judge="0">Raté</button>`;
+    if (spoke && mayJudge()) h = `<button class="btn yes grow" data-judge="1">${c.flash && st.k < 3 ? "Chips, suivante" : "Chips !"}</button><button class="btn no grow" data-judge="0">Raté</button>`;
     else if (!st.go && !c.flash && (mayPlay() || mayJudge())) h = `<button class="btn grow big" data-do="go">1, 2, 3 !</button>${jk}`;
     else h = `<span class="grow">${st.go && !spoke ? "Attention…" : `${duo() ? "" : "L'équipe qui lit donne le verdict."}`}</span>`;
     k = "v" + h;
@@ -345,7 +345,7 @@ const spokeMood = () => (st.card.flash || (st.go && net.now() >= st.go) ? "happy
 
 function drawReveal() {
   const c = st.card, done = rv.done, n = E.stake(st), lost = E.stake({ ...st, ok: false });
-  const v = !done ? `<div class="verdict wait"><b>Alors…</b></div>` : st.ok ? `<div class="verdict ok"><b>${c.flash ? "Éclair réussi !" : "Pile pareil !"}</b><span>${duo() ? `${pts(c.v)} de plus` : trio() ? `${n} pénalité${s(n)} pour ${tname(st.turn)} ?` : `${pts(n)} en jeu`}</span></div>`
+  const v = !done ? `<div class="verdict wait"><b>Alors…</b></div>` : st.ok ? `<div class="verdict ok"><b>${c.flash ? "Chips éclair !" : "Chips !"}</b><span>${duo() ? `${pts(c.v)} de plus` : trio() ? `${n} pénalité${s(n)} pour ${tname(st.turn)} ?` : `${pts(n)} en jeu`}</span></div>`
     : `<div class="verdict ko"><b>Dépareillés !</b><span>${duo() ? (st.lives > 1 ? `Encore ${st.lives - 1} raté${s(st.lives - 1)} possible${s(st.lives - 1)}` : "C'était le dernier raté") : lost ? (trio() ? `${tname(st.turn)} échappe à ${lost} pénalité${s(lost)}` : `${pts(lost)} de perdu${s(lost)}`) : "La carte est perdue"}</span></div>`;
   const mood = !done ? "wait" : st.ok ? "happy" : "alone";
   const row = (l) => `<ul class="thinkers">${l}</ul>`, one = (u) => `<li>${face(u, mood)}<span>${name(u)}</span></li>`;
@@ -411,12 +411,12 @@ let page = 0;
 function rules(k = 0) {
   const P = (i, mood) => puppet({ ...E.TEAMS[i >> 1], hat: i, mood }), say = (t) => `<b class="bub">${t}</b>`, goal = st && st.opts ? st.opts.goal : 7;
   const pages = [
-    ["Dites pareil", `<div class="demo"><div class="front v1 mini"><div class="band cur"><span>Un truc qui colle&nbsp;: <span class="blank"></span></span></div></div><div class="duo"><div>${say("la glu")}${P(0, "happy")}</div><div>${say("la glu")}${P(1, "happy")}</div></div></div>`,
+    ["Chips !", `<div class="demo"><div class="front v1 mini"><div class="band cur"><span>Un truc qui colle&nbsp;: <span class="blank"></span></span></div></div><div class="duo"><div>${say("la glu")}${P(0, "happy")}</div><div>${say("la glu")}${P(1, "happy")}</div></div></div>`,
       `Une phrase à finir. Toute ton équipe doit donner <b>la même réponse</b>, sans se concerter. Ne cherche pas la meilleure&nbsp;: cherche celle des autres.`],
     ["1, 2, 3 !", `<div class="demo"><div class="duo"><div>${say("Un fruit…")}${P(2, "happy")}</div><div>${P(0, "done")}</div><div>${P(1, "done")}</div></div></div>`,
       `L'équipe suivante <b>lit la phrase</b> à voix haute. Vous réfléchissez en silence. À trois, vous répondez <b>tous en même temps</b>.<br><small>Ou chacun écrit en secret sur son téléphone&nbsp;: c'est au choix, au salon.</small>`],
     ["Encaisser ou tenter ?", `<div class="demo"><div class="fil"><svg viewBox="0 0 100 12" preserveAspectRatio="none"><path d="M0 1Q50 13 100 1" fill="none" stroke="#22203A" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><i class="mc v1">1</i><i class="mc v2">2</i><b class="tag pot">3 points en jeu</b></div><div class="bet"><span class="btn bankit"><b>Encaisser</b></span><span class="btn dare"><b>Tenter</b></span></div></div>`,
-      `<b>Pareil&nbsp;?</b> La carte pend au fil à linge. Encaissez les points, ou tentez la carte suivante.<br><b>Raté&nbsp;?</b> Tout ce qui pend au fil tombe, et c'est à l'équipe suivante.`],
+      `<b>Chips&nbsp;?</b> La carte pend au fil à linge. Encaissez les points, ou tentez la carte suivante.<br><b>Raté&nbsp;?</b> Tout ce qui pend au fil tombe, et c'est à l'équipe suivante.`],
     [`Premiers à ${goal} points`, `<div class="demo"><div class="cards">${back({ v: 1, sym: 0 })}${back({ v: 2, sym: 1 })}${back({ v: 3, sym: 2 })}${back({ v: 1, flash: true, sym: 0 })}</div></div>`,
       `Une carte vaut <b>1, 2 ou 3 points</b>&nbsp;: plus c'est dur de tomber d'accord, plus ça rapporte.<br><b>Éclair</b>&nbsp;: quatre phrases d'affilée, du tac au tac, sans une seule faute.`],
   ];
@@ -451,7 +451,7 @@ const RATE = [[25, "Vous partagez le même cerveau."], [16, "Impressionnant. On 
 async function share() {
   const url = link(code);
   try {
-    if (navigator.share && matchMedia("(pointer:coarse)").matches) await navigator.share({ title: "Pile Pareil", text: `Viens jouer à Pile Pareil ! Code : ${code}`, url });
+    if (navigator.share && matchMedia("(pointer:coarse)").matches) await navigator.share({ title: "Chips", text: `Viens jouer à Chips ! Code : ${code}`, url });
     else { await navigator.clipboard.writeText(url); toast("Lien copié. Envoie-le à tes amis."); }
   } catch (e) { if (e.name !== "AbortError") dialog(`<h2>Le lien de la partie</h2><input class="copy" readonly value="${esc(url)}" aria-label="Lien de la partie"><button class="btn" data-do="close">Fermer</button>`); }
 }
