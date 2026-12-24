@@ -17,15 +17,15 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
+<link rel="preload" href="css/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="css/fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <main id="home" class="screen">
   <div id="home-line" class="rope" aria-hidden="true"></div>
-  <h1>Chips</h1>
+  <h1 aria-label="Chips"></h1>
+  <div id="home-duo" aria-hidden="true"></div>
   <p class="lead">Une phrase à finir. Toute l'équipe dit pareil&nbsp;? Chips&nbsp;!</p>
   <form id="home-form" class="stack" novalidate>
     <label for="in-name" class="noname">Ton prénom</label>
@@ -39,7 +39,7 @@
     <p id="home-msg" class="msg" role="alert"></p>
   </form>
   <nav class="links"><button id="home-help" class="pill" data-do="rules">Règles</button><a id="btn-solo" class="pill">Un seul écran</a><a id="btn-tele" class="pill">Télé, tablette</a><a id="home-games" class="pill" href="https://kikitmt-bit.github.io/">Nos jeux</a></nav>
-  <div id="home-heads" class="lineup dance"></div>
+  <div id="home-heads" class="lineup dance" aria-hidden="true"></div>
 </main>
 
 <main id="lobby" class="screen" hidden>

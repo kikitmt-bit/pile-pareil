@@ -1,5 +1,5 @@
-// Les effets par-dessus le jeu : annonces, bulles, pluie de chaussettes, tirage au sort des équipes.
-import { SOCK, INK } from "./socks.js";
+// Les effets par-dessus le jeu : annonces, bulles, pluie de chaussettes et de chips, tirage au sort des équipes.
+import { SOCK, CRISP, WAVES, INK } from "./socks.js";
 const calm = () => matchMedia("(prefers-reduced-motion:reduce)").matches;
 const fast = () => document.body.classList.contains("fast");
 
@@ -27,15 +27,22 @@ export function flyTo(rects, target) {
   });
 }
 
-// Une gerbe de chaussettes et de confettis qui part d'un élément
+// Un bout de confetti, déjà placé et tourné : 0 une chaussette, 1 une chips, 2 un carré de papier
+const P = new Path2D(SOCK), C = new Path2D(CRISP), CW = new Path2D(WAVES);
+function bit(g, k, color, line) {
+  g.strokeStyle = INK; g.lineWidth = line; g.fillStyle = k === 1 ? "#FFC93C" : color;
+  if (k === 2) { g.beginPath(); g.rect(-9, -6, 18, 12); g.fill(); g.stroke(); return; }
+  g.translate(-25, -25); const p = k ? C : P; g.fill(p); if (k) { g.save(); g.strokeStyle = "#E8912D"; g.lineCap = "round"; g.stroke(CW); g.restore(); } g.stroke(p);
+}
+// Une gerbe de chaussettes et de chips qui part d'un élément
 export function burst(from, colors, n = 34) {
   if (calm() || fast() || !from) return; const r = from.getBoundingClientRect(), c = document.createElement("canvas"), g = c.getContext("2d"); c.className = "confetti"; document.body.append(c);
   const W = (c.width = innerWidth), H = (c.height = innerHeight), K = Math.max(1, Math.min(W, H) / 520), t0 = performance.now();
-  const L = Array.from({ length: n }, (_, i) => { const a = -Math.PI * (0.08 + 0.84 * Math.random()), v = (320 + Math.random() * 480) * K; return { x: r.left + r.width * (0.15 + 0.7 * Math.random()), y: r.top + r.height / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: Math.random() * 6, va: (Math.random() - 0.5) * 12, c: colors[i % colors.length], k: i % 3 === 0, s: K * (0.35 + Math.random() * 0.4) }; });
+  const L = Array.from({ length: n }, (_, i) => { const a = -Math.PI * (0.08 + 0.84 * Math.random()), v = (320 + Math.random() * 480) * K; return { x: r.left + r.width * (0.15 + 0.7 * Math.random()), y: r.top + r.height / 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, a: Math.random() * 6, va: (Math.random() - 0.5) * 12, c: colors[i % colors.length], k: i % 3, s: K * (0.4 + Math.random() * 0.4) }; });
   let last = t0;
   (function frame(t) {
     const dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t; g.clearRect(0, 0, W, H);
-    for (const p of L) { p.vy += 1150 * K * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(p.s, p.s); g.fillStyle = p.c; g.strokeStyle = INK; g.lineWidth = 3.5; if (p.k) { g.translate(-25, -25); g.fill(P); g.stroke(P); } else { g.beginPath(); g.rect(-9, -6, 18, 12); g.fill(); g.stroke(); } g.restore(); }
+    for (const p of L) { p.vy += 1150 * K * dt; p.vx *= 0.985; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(p.s, p.s); bit(g, p.k, p.c, 3.5); g.restore(); }
     if (t - t0 < 1900) requestAnimationFrame(frame); else c.remove();
   })(t0);
 }
@@ -62,20 +69,17 @@ export function drawTeams(list, teams, sound) {
   later(stopDraw, end + (fast() ? 200 : 2400));
 }
 
-const P = new Path2D(SOCK);
 export function confetti(host, colors) {
   if (calm()) return;
   const c = document.createElement("canvas"), g = c.getContext("2d"); c.className = "confetti"; host.append(c);
   const W = (c.width = innerWidth), H = (c.height = innerHeight), K = Math.max(1, Math.min(W, H) / 520), t0 = performance.now(), col = [...colors, "#FFC93C", "#FFFEFA"];
-  const L = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * W, y: -Math.random() * H * 0.9 - 40, vx: (Math.random() - 0.5) * 60 * K, vy: (150 + Math.random() * 180) * K, a: Math.random() * 6, va: (Math.random() - 0.5) * 5, c: col[i % col.length], k: i % 2, s: K * (0.45 + Math.random() * 0.45) }));
+  const L = Array.from({ length: 70 }, (_, i) => ({ x: Math.random() * W, y: -Math.random() * H * 0.9 - 40, vx: (Math.random() - 0.5) * 60 * K, vy: (150 + Math.random() * 180) * K, a: Math.random() * 6, va: (Math.random() - 0.5) * 5, c: col[i % col.length], k: i % 3, s: K * (0.45 + Math.random() * 0.45) }));
   let last = t0;
   (function frame(t) {
     const dt = Math.min(0.05, (t - last) / 1000); last = t; g.clearRect(0, 0, W, H);
     for (const p of L) {
       p.x += (p.vx + Math.sin(t / 400 + p.a) * 30) * dt; p.y += p.vy * dt; p.a += p.va * dt;
-      g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(p.s, p.s); g.fillStyle = p.c; g.strokeStyle = INK; g.lineWidth = 3;
-      if (p.k) { g.translate(-25, -25); g.fill(P); g.stroke(P); } else g.fillRect(-7, -5, 14, 10);
-      g.restore();
+      g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(p.s, p.s); bit(g, p.k, p.c, 3); g.restore();
     }
     if (c.isConnected && t - t0 < 6500) requestAnimationFrame(frame); else c.remove();
   })(t0);

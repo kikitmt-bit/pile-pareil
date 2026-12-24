@@ -1,4 +1,4 @@
-// Les dessins du jeu, tous en SVG : les marionnettes-chaussettes des joueurs, les petites chaussettes et le dos des cartes.
+// Les dessins du jeu, tous en SVG : le logo, les marionnettes-chaussettes des joueurs, les petites chaussettes et le dos des cartes.
 export const INK = "#22203A";
 export const COLORS = ["#FF7DB4", "#4FC3E8", "#FFC93C", "#5CCB7A", "#FF9A4D", "#A78BFA", "#FF6B5E", "#2EC4B6", "#C98BE0", "#9BD13D", "#F2A6C4", "#7FA8FF"];
 const PATS = ["stripes", "dots", "zigzag", "checks"];
@@ -40,11 +40,11 @@ const MOOD = {
   alone: eye(36, 39, -1, 4) + eye(64, 39, 1, 4) + `<path d="M23 26l17-5M77 26l-17-5" ${S} stroke-width="4"/><path d="M38 67q12-11 24 0" fill="none" ${S} stroke-width="4"/>`,
   wow: [36, 64].map((x) => `<path d="${STAR}" transform="translate(${x} 38) scale(1.150)" fill="#FFF3B0" ${S} stroke-width="3"/>`).join("") + `<path d="M25 55q25 9 50 0-2 24-25 24T25 55z" fill="#8E2337" ${S} stroke-width="3.500"/><path d="M36 73q14-11 28 0-6 6-14 6t-14-6z" fill="#FF8FA3"/>`,
 };
-const BODY = "M29 112V83C12 77 7 60 9 43 12 21 29 13 50 13s38 8 41 30c2 17-3 34-20 40v29z";
+const BODY = "M20 112V80C9 72 7 58 9 43 12 21 29 13 50 13s38 8 41 30c2 15 0 29-11 37v32z"; // une main dans une chaussette
 export function puppet({ c, pat, hat = 0, mood = "wait" }) {
   const id = "s" + ++ids, m = MOOD[mood] ? mood : "wait";
-  return `<svg class="pup m-${m}" style="--d:-${((hat * 1.37) % 5).toFixed(1)}s" viewBox="-4 -13 108 127" aria-hidden="true"><defs>${pattern(id, pat, c)}</defs><path d="${BODY}" fill="url(#${id})" ${S} stroke-width="4"/><path d="M50 82q12 0 21 1M29 83q8-1 14-1" fill="none" ${S} stroke-width="2.500" opacity=".5"/>`
-    + `<rect x="24" y="99" width="52" height="18" rx="6" fill="#fff" ${S} stroke-width="4"/><path d="M36 102v10M45 102v10M55 102v10M64 102v10" ${S} stroke-width="2.500" opacity=".5"/>${HATS[hat % HATS.length]}${MOOD[m]}</svg>`;
+  return `<svg class="pup m-${m}" style="--d:-${((hat * 1.37) % 5).toFixed(1)}s" viewBox="-4 -13 108 127" aria-hidden="true"><defs>${pattern(id, pat, c)}</defs><path d="${BODY}" fill="url(#${id})" ${S} stroke-width="4"/>`
+    + `<rect x="15" y="99" width="70" height="18" rx="6" fill="#fff" ${S} stroke-width="4"/><path d="M27 103v10M38.500 103v10M50 103v10M61.500 103v10M73 103v10" ${S} stroke-width="2.500" opacity=".5"/>${HATS[hat % HATS.length]}${MOOD[m]}</svg>`;
 }
 export const solo = (i, mood) => puppet({ c: COLORS[i % COLORS.length], pat: PATS[i % 4], hat: i, mood }); // sans équipe
 
@@ -53,6 +53,27 @@ export const SOCK = "M11 3h17v21l12 9q7 6 2 12t-13 2L15 37q-6-4-5-11z";
 export function sock(c, pat, cls = "") {
   const id = "k" + ++ids;
   return `<svg class="sock ${cls}" viewBox="4 0 46 52" aria-hidden="true">${pat ? `<defs>${pattern(id, pat, c)}</defs>` : ""}<path d="${SOCK}" fill="${pat ? `url(#${id})` : c}" ${S} stroke-width="3.500"/><path d="M10 11h18" ${S} stroke-width="3"/></svg>`;
+}
+
+// Une chips ondulée (dans la pluie de confettis), et ses trois vagues
+export const CRISP = "M5 24Q7 5 27 6q19 1 19 18 0 21-21 21Q3 44 5 24z", WAVES = "M13 17q6-5 11 0t11 0M11 27q7-5 13 0t14 0M15 37q5-4 9 0t9 0";
+
+// Le logo : « Chips ! » crié dans une bulle, avec une pointe vers chacun des deux qui l'ont dit. Les lettres (Lilita One) sont des
+// tracés : il s'affiche tout de suite, partout pareil. Le même dessin sert à l'accueil, dans l'icône et quand une réponse est gagnée.
+const LETTERS = [
+  [0, 3, -6, "M44.9-49.5Q44.4-49.5 43.8-50 43.1-50.6 40.8-51.2 38.4-51.9 36.7-51.9 30.9-51.9 27.4-47.8 23.8-43.7 23.8-35.2 23.8-26.8 27.5-22.7 31.1-18.6 36.7-18.6 39-18.6 41.9-19.2 44.7-19.9 45.9-21.1 46.1-21.3 46.7-21.3 47.3-21.3 49-19.1 50.6-16.8 52-13.2 53.4-9.5 53.4-7.5 53.4-3.6 47.4-1.3 41.4 1 33.2 1 20 1 11.5-8.3 3-17.6 3-34.5 3-51.5 11.8-61.2 20.5-70.9 33.6-70.9 40.9-70.9 46.5-68.8 52-66.8 52-63.3 52-59.8 49.4-54.7 46.7-49.5 44.9-49.5Z"],
+  [59, -3, 3, "M21.2-.7Q21.2.2 12.9.2 4.5.2 4.5-1.2V-69.7Q4.5-70.4 7.6-70.7 10.7-71 12.8-71 21.2-71 21.2-69.2V-49.2Q26.8-50.9 29.7-50.9 37.3-50.9 41.7-46.9 46.1-42.8 46.1-31.8V-.8Q46.1.1 38.3.1 29.5-.2 29.5-.9V-30.3Q29.5-35.2 26.3-35.2 24.1-35.2 21.2-33.1Z"],
+  [112, 2, -4, "M22.8-.6Q22.8.2 13.7.2 4.5.2 4.5-.5V-49.6Q4.5-50.3 13.7-50.3 22.8-50.3 22.8-49.7ZM22.8-55.6Q22.8-54.9 13.7-54.9 4.5-54.9 4.5-55.5V-69.9Q4.5-70.9 13.7-70.9 22.8-70.9 22.8-70.3Z"],
+  [141, -4, 4, "M26 18.2Q26 18.9 17.4 18.9 8.9 18.9 8.9 18.2V-33.3H5.5Q3.1-33.3 2.2-37.7 1.9-39.1 1.9-41.3 1.9-43.5 3.3-46.5 5.3-50.9 9.7-50.9 12.6-50.9 15.1-49.6 17.5-48.2 18.5-47.1 19.4-45.9 19.4-45.7 26.1-50.9 33.9-50.9 41.7-50.9 47.3-44.9 52.9-38.8 52.9-26.2 52.9-13.5 47.3-6.5 41.7.4 33.1.4 29.2.4 26 0ZM30.1-33.4Q28.4-33.4 26.8-32.3V-14.6Q28.5-14.4 29.6-14.4 30.6-14.4 31.2-14.4 35.3-14.8 35.3-24.9 35.3-33.4 30.1-33.4Z"],
+  [198, 3, -5, "M6.6-18Q14.7-13.1 19.4-13.1 22.4-13.1 22.4-15.2 22.4-16.7 17.2-19.1 4.7-24.2 4.7-35.8 4.7-43.2 10.1-47.1 15.5-51 23.1-51 30.6-51 35.9-49.4 41.1-47.8 41.1-45.2 41.1-43 39-39.4 36.8-35.8 36-35.5 31.7-37.9 26.7-37.9 24-37.9 24-36 24-34.8 25.1-34 26.1-33.1 28.9-31.9 31.7-30.6 33.5-29.6 35.4-28.6 37.7-26.8 42.5-23 42.5-16.9 42.5-8.9 37.2-4 31.9 1 21.2 1 14.1 1 8.3-1.4 2.5-3.8 2.5-8 2.5-10.8 3.9-13.9 5.2-17 6.6-18Z"],
+  [246, 0, 9, "M21-21Q21-20.4 13.8-20.4 6.7-20.4 6.7-20.9L4.7-70.2Q4.7-71 13.8-71 23-71 23-70.3ZM4.5-15Q4.5-15.7 13.8-15.7 23-15.7 23-15.1V-.7Q23 .3 13.8.3 4.5.3 4.5-.3Z"],
+];
+const BUBBLE = "M-34-34Q-34-90 0-97q136-18 276-1 34 6 34 62 0 60-36 66-136 16-272 1-36-6-36-65zM60 14L104 26 48 70zM172 26L216 14 228 70z";
+export function logo(cls = "") {
+  const id = "l" + ++ids, w = LETTERS.map(([x, y, a, d]) => `<path d="${d}" transform="translate(${x} ${y}) rotate(${a} 24 -34)"/>`).join("");
+  return `<svg class="logo ${cls}" viewBox="-42 -112 360 194" role="img" aria-label="Chips !"><defs><linearGradient id="${id}" x1="0" y1="0" x2=".16" y2="1"><stop offset=".56" stop-color="#FFD23F"/><stop offset=".565" stop-color="#FF9F43"/></linearGradient></defs>
+  <g ${S} stroke-width="11" fill="${INK}"><path d="${BUBBLE}" transform="translate(0 6)"/><path d="${BUBBLE}"/></g><path d="${BUBBLE}" fill="#FFFEFA"/>
+  <g ${S} stroke-width="13" fill="${INK}"><g transform="translate(0 6)">${w}</g>${w}</g><g fill="url(#${id})">${w}</g></svg>`;
 }
 
 // Les petites icônes des boutons
