@@ -3,7 +3,7 @@ import * as E from "./engine.js";
 import { puppet, solo as lone, sock, sym, back, icon, logo, COLORS } from "./socks.js";
 import { qrSvg } from "./qr.js";
 import { makeHost, bossOf, isTv, TV } from "./host.js";
-import { play, buzz, unlock, isMuted, setMuted, isMusic, setMusic, music, isReady } from "./sound.js";
+import { play, countIn, hush, buzz, unlock, isMuted, setMuted, isMusic, setMusic, music, isReady } from "./sound.js";
 import { announce, bubble, burst, bump, drawTeams, stopDraw, confetti, flyTo } from "./fx.js";
 
 const $ = (s) => document.querySelector(s);
@@ -195,17 +195,21 @@ function startReveal(p) {
   rvT.push(setTimeout(() => { if (st.rid === id && st.phase === "reveal") { end(); render(); } }, 500 + total * step - 150));
 }
 
-// « 1, 2, 3 » : en même temps sur tous les écrans, grâce à l'heure commune
-let cT = null, cN = null;
+// « 3, 2, 1, GO » : en même temps sur tous les écrans, grâce à l'heure commune
+let cT = null, cN = null, cGo = 0, gone = 0, judgeAt = 0; // gone : le GO déjà passé à l'écran ; judgeAt : le second coup d'un double appui sur « Chips » ne lance pas la phrase suivante
 function countdown() {
-  const el = $("#count"), go = st && st.phase === "play" && st.voice ? st.go : 0;
-  if (!go || net.now() > go + 900) { clearTimeout(cT); cT = null; if (!el.hidden) { el.hidden = true; } cN = null; return; }
-  const left = go - net.now(), n = left <= 0 ? 4 : Math.max(1, 3 - Math.floor(left / (E.COUNT_MS / 3 + 1)));
-  if (n !== cN) {
-    cN = n; el.hidden = true; el.style.setProperty("--tc", tcolor(st.turn)); el.className = n === 4 ? "now" : ""; el.innerHTML = `<i></i><b>${n === 4 ? "Tous ensemble !" : n}</b>`; void el.offsetWidth; el.hidden = false;
-    sfx(["one", "two", "three", "go"][n - 1]); if (n === 4) { buzz(120); render(); }
+  const el = $("#count"), go = st && st.phase === "play" && st.voice ? st.go : 0, left = go - net.now();
+  clearTimeout(cT); cT = null;
+  if (go && left <= 0 && gone !== go) { gone = go; render(); } // les boutons du verdict arrivent, même si l'écran dormait au moment du GO
+  if (!go || left < -900) { if (cGo && !go) hush(); el.hidden = true; cN = null; cGo = go; return; }
+  const b = E.beat(st), n = Math.max(0, Math.ceil(left / b)); // 3, 2, 1, puis 0 pour GO
+  if (cGo !== go) { cGo = go; if (TELE || !hasTv()) countIn(() => go - net.now(), b); }
+  if (n !== cN && n < 4) {
+    cN = n; el.style.setProperty("--tc", tcolor(st.turn)); el.style.setProperty("--b", `${n ? b : 900}ms`); el.className = `n${n}`;
+    el.innerHTML = `<i></i><b>${n || "GO !"}</b>${n ? `<small>Répondez à GO, tous ensemble</small>` : ""}`; el.hidden = false;
+    if (n) buzz(30); else buzz(200);
   }
-  clearTimeout(cT); cT = setTimeout(countdown, 60);
+  cT = setTimeout(countdown, Math.max(4, Math.min(60, n ? left - (n - 1) * b : 60)));
 }
 
 function render() {
@@ -231,7 +235,7 @@ function renderLobby() {
 
   $("#how").hidden = SOLO || (!h && !all.length);
   put("#o-voice", h ? seg([[true, "À voix haute"], [false, "En écrivant"]], o.voice, "voice") : "");
-  put("#how-txt", `${h ? "" : `<b>${voice ? "À voix haute." : "En écrivant."}</b> `}${o.voice && bots ? "Les robots ne savent pas parler : cette partie se fera en écrivant." : voice ? "« 1, 2, 3 », et toute l'équipe répond en même temps. Il faut être dans la même pièce." : "Chacun écrit en secret sur son téléphone. Marche aussi à distance."}`);
+  put("#how-txt", `${h ? "" : `<b>${voice ? "À voix haute." : "En écrivant."}</b> `}${o.voice && bots ? "Les robots ne savent pas parler : cette partie se fera en écrivant." : voice ? "« 3, 2, 1, GO », et toute l'équipe répond en même temps. Il faut être dans la même pièce." : "Chacun écrit en secret sur son téléphone. Marche aussi à distance."}`);
 
   if (SOLO) put("#players", `<h2>Combien d'équipes ?</h2><p>Faites des équipes de 2 ou 3 autour de cet écran. L'équipe suivante lit la phrase et juge.</p>
     <div class="solo-pick"><button data-solo="1"><span>${lone(0, "happy")}${lone(2, "happy")}</span><b>À 2, ensemble</b></button>${[2, 3, 4].map((n) => `<button data-solo="${n}"><span>${E.TEAMS.slice(0, n).map((t, i) => puppet({ ...t, hat: i * 3, mood: "happy" })).join("")}</span><b>${n} équipes</b></button>`).join("")}</div>`);
@@ -325,13 +329,13 @@ function drawPlay() {
   const cj = E.canJoker(st) && mayPlay(), jk = cj ? `<button class="link" data-do="joker">Joker : dire ma 1re lettre (coûte 1 carte)</button>` : "";
   let k = null, h, info;
   if (st.voice) {
-    const spoke = c.flash || (st.go && net.now() >= st.go), asks = answering() && !st.readers.includes(me);
-    info = c.flash ? (mayJudge() && !asks ? "<b>Lisez, jugez, enchaînez !</b>" : "<b>Du tac au tac !</b> Répondez ensemble dès que la phrase est lue.")
+    const spoke = st.go && net.now() >= st.go, asks = answering() && !st.readers.includes(me);
+    info = c.flash && !spoke ? (st.go ? "" : mayJudge() && !asks ? "<b>Lisez la phrase</b>, puis lancez vite le décompte." : "<b>Du tac au tac !</b> Une réponse à chaque GO.")
       : !st.go ? (st.solo ? (duo() ? "Lisez la phrase dans votre tête, sans rien dire." : `<b>${tname((st.turn + 1) % st.tm.length)} lisent</b> la phrase à voix haute.`) : st.readers.includes(me) ? `<b>Lis la phrase à voix haute</b> ${trio() ? `à ${them}` : `aux ${them.replace(/^Les /, "")}`}.` : answering() ? "Pense à la réponse que les autres vont dire. <b>Chut !</b>" : rest ? "Tu te reposes sur cette carte : ton équipe a un joueur de plus." : `${names(st.readers) || "L'autre équipe"} li${st.readers.length > 1 ? "sent" : "t"} la phrase.`)
       : spoke ? (mayJudge() && !asks ? "Ont-ils tous dit <b>exactement</b> la même chose ?" : "Pareil ? Criez <b>« Chips ! »</b>") : "";
     if (spoke && mayJudge()) h = `<button class="btn yes grow" data-judge="1">${c.flash && st.k < 3 ? "Chips, suivante" : "Chips !"}</button><button class="btn no grow" data-judge="0">Raté</button>`;
-    else if (!st.go && !c.flash && (mayPlay() || mayJudge())) h = `<button class="btn grow big" data-do="go">1, 2, 3 !</button>${jk}`;
-    else h = `<span class="grow">${st.go && !spoke ? "Attention…" : `${duo() ? "" : "L'équipe qui lit donne le verdict."}`}</span>`;
+    else if (!st.go && (mayPlay() || mayJudge())) h = `<button class="btn grow big" data-do="go">3, 2, 1, GO !</button>${jk}`;
+    else h = `<span class="grow">${st.go && !spoke ? "Répondez à GO…" : `${duo() ? "" : "L'équipe qui lit donne le verdict."}`}</span>`;
     k = "v" + h;
   } else {
     const sent = (u) => (u === me ? Math.max(mine.list.length, (st.sealed[u] || []).length) : (st.sealed[u] || []).length), mineOk = answering() && sent(me) >= need && !editing;
@@ -347,7 +351,7 @@ function drawPlay() {
   if (st.voice) put("#g-main", `${hint}<ul class="thinkers n${st.answering.length}">${st.answering.length ? st.answering.map((u) => `<li class="${online(u) ? "" : "off"}">${face(u, spokeMood())}<span>${name(u)}</span></li>`).join("") : `<li class="team-heads">${crew(st.turn, spokeMood())}</li>`}</ul>${info ? `<p class="hint">${info}</p>` : ""}`);
   drawBar(k ?? h, h);
 }
-const spokeMood = () => (st.card.flash || (st.go && net.now() >= st.go) ? "happy" : st.go ? "wait" : "done");
+const spokeMood = () => (st.go && net.now() >= st.go ? "happy" : st.go ? "wait" : "done");
 
 function drawReveal() {
   const c = st.card, done = rv.done, n = E.stake(st), lost = E.stake({ ...st, ok: false });
@@ -419,12 +423,12 @@ function rules(k = 0) {
   const pages = [
     ["Chips !", `<div class="demo"><div class="front v1 mini"><div class="band cur"><span>Un truc qui colle&nbsp;: <span class="blank"></span></span></div></div><div class="duo"><div>${say("la glu")}${P(0, "happy")}</div><div>${say("la glu")}${P(1, "happy")}</div></div></div>`,
       `Une phrase à finir. Toute ton équipe doit donner <b>la même réponse</b>, sans se concerter. Ne cherche pas la meilleure&nbsp;: cherche celle des autres.`],
-    ["1, 2, 3 !", `<div class="demo"><div class="duo"><div>${say("Un fruit…")}${P(2, "happy")}</div><div>${P(0, "done")}</div><div>${P(1, "done")}</div></div></div>`,
-      `L'équipe suivante <b>lit la phrase</b> à voix haute. Vous réfléchissez en silence. À trois, vous répondez <b>tous en même temps</b>.<br><small>Ou chacun écrit en secret sur son téléphone&nbsp;: c'est au choix, au salon.</small>`],
+    ["3, 2, 1, GO !", `<div class="demo"><div class="duo"><div>${say("Un fruit…")}${P(2, "happy")}</div><div>${P(0, "done")}</div><div>${P(1, "done")}</div></div></div>`,
+      `L'équipe suivante <b>lit la phrase</b> à voix haute. Vous réfléchissez en silence. Puis l'écran compte, et à <b>GO</b> vous répondez <b>tous en même temps</b>.<br><small>Ou chacun écrit en secret sur son téléphone&nbsp;: c'est au choix, au salon.</small>`],
     ["Encaisser ou tenter ?", `<div class="demo"><div class="fil"><svg viewBox="0 0 100 12" preserveAspectRatio="none"><path d="M0 1Q50 13 100 1" fill="none" stroke="#22203A" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><i class="mc v1">1</i><i class="mc v2">2</i><b class="tag pot">3 points en jeu</b></div><div class="bet"><span class="btn bankit"><b>Encaisser</b></span><span class="btn dare"><b>Tenter</b></span></div></div>`,
       `<b>Chips&nbsp;?</b> La carte pend au fil à linge. Encaissez les points, ou tentez la carte suivante.<br><b>Raté&nbsp;?</b> Tout ce qui pend au fil tombe, et c'est à l'équipe suivante.`],
     [`Premiers à ${goal} points`, `<div class="demo"><div class="cards">${back({ v: 1, sym: 0 })}${back({ v: 2, sym: 1 })}${back({ v: 3, sym: 2 })}${back({ v: 1, flash: true, sym: 0 })}</div></div>`,
-      `Une carte vaut <b>1, 2 ou 3 points</b>&nbsp;: plus c'est dur de tomber d'accord, plus ça rapporte.<br><b>Éclair</b>&nbsp;: quatre phrases d'affilée, du tac au tac, sans une seule faute.`],
+      `Une carte vaut <b>1, 2 ou 3 points</b>&nbsp;: plus c'est dur de tomber d'accord, plus ça rapporte.<br><b>Éclair</b>&nbsp;: quatre phrases d'affilée, à toute vitesse, sans une seule faute.`],
   ];
   page = Math.max(0, Math.min(pages.length - 1, k)); const [t, d, x] = pages[page], last = page === pages.length - 1;
   dialog(`<div class="pg">${d}<h2>${t}</h2><p>${x}</p></div>
@@ -488,7 +492,7 @@ const DO = {
   lobby: async () => { if (st.phase === "end" || (await ask("Arrêter la partie ?", SOLO ? "Les scores seront perdus." : "Tout le monde revient au salon.", "Arrêter"))) { if ($("#dlg").open) $("#dlg").close(); act("lobby"); } },
   edit: () => { editing = true; barKey = ""; renderGame(); const i = $("#ans-in"); if (i) i.focus(); },
   joker: async () => { if (st.voice) { if (await ask("Jouer un joker ?", "Vous rendez votre plus petite carte gagnée, et l'un de vous dit la première lettre de son mot.", "Jouer le joker")) move("joker"); } else { joker = true; barKey = ""; renderGame(); $("#joker-in").focus(); } },
-  reveal: () => move("reveal"), go: () => move("go"), fix: () => move("fix"), bank: () => move("bank"), more: () => move("more"), next: () => move("next"),
+  reveal: () => move("reveal"), go: () => { if (!st.k || Date.now() - judgeAt > 350) move("go"); }, fix: () => move("fix"), bank: () => move("bank"), more: () => move("more"), next: () => move("next"),
 };
 let sayAt = 0;
 document.addEventListener("click", (e) => {
@@ -502,7 +506,7 @@ document.addEventListener("click", (e) => {
   else if (d.seat) { play("tap"); act("seat", { team: +d.seat }); }
   else if (d.solo) act("start", { solo: +d.solo });
   else if (d.choose) { play("tap"); move("choose", { i: +d.choose }); }
-  else if (d.judge) { if (!pending) move("judge", { ok: d.judge === "1", k: st.k }); }
+  else if (d.judge) { if (!pending) { judgeAt = Date.now(); move("judge", { ok: d.judge === "1", k: st.k }); } }
   else if (d.ans) answer(d.ans);
   else if (d.say) { if (!pending && Date.now() - sayAt > 1200) { sayAt = Date.now(); act("say", { e: +d.say }); } }
   else if (d.voice) act("opts", { voice: d.voice === "true" });

@@ -71,8 +71,8 @@ ENGINE = r"""async () => {
         if (st.card.flash) stat.éclair++; else stat['v' + st.card.v]++;
         if (E.canJoker(st) && R() < 0.3) { const t = st.tm[st.turn], c = [...t.cards], q = E.phrase(st).k; ok(q === 'txt', 'joker sur un choix'); ok(mv(P(), { t: 'joker', letter: 'c' }), 'joker'); ok(t.cards.length === c.length - 1 && t.pts === E.sum(c) - Math.min(...c), 'joker payé'); ok(!mv(P(), { t: 'joker', letter: 'c' }), 'deux jokers'); stat.joker++; }
         if (st.voice) {
-          if (st.card.flash) { ok(!mv(P(), { t: 'go' }), 'décompte sur un éclair'); const r = st.rid; for (let i = 0; i < 4 && st.phase === 'play'; i++) { if (i === 1) ok(!mv(J(), { t: 'judge', ok: true, k: 0 }), 'phrase jugée deux fois'); ok(mv(J(), { t: 'judge', ok: good || i < 2, k: st.k }), 'juger un éclair'); } ok(st.ok === good, 'verdict éclair'); }
-          else { ok(!mv(J(), { t: 'judge', ok: true }), 'jugé avant 1 2 3'); ok(mv(P(), { t: 'go' }), '1 2 3'); ok(st.go > env.now, 'heure du départ'); if (!solo && st.mode !== 'duo') ok(!mv(P(), { t: 'judge', ok: true }), "l'équipe se juge"); ok(mv(J(), { t: 'judge', ok: good }), 'jugé'); }
+          if (st.card.flash) { const r = st.rid; for (let i = 0; i < 4 && st.phase === 'play'; i++) { if (i === 1) ok(!mv(J(), { t: 'judge', ok: true, k: 0 }), 'phrase jugée deux fois'); ok(!mv(J(), { t: 'judge', ok: true, k: st.k }), 'éclair jugé avant GO'); ok(mv(P(), { t: 'go' }) && st.go === env.now + 350 + 1800, 'décompte rapide d\'un éclair'); ok(!mv(P(), { t: 'go' }), 'deux décomptes'); ok(mv(J(), { t: 'judge', ok: good || i < 2, k: st.k }), 'juger un éclair'); } ok(st.ok === good, 'verdict éclair'); }
+          else { ok(!mv(J(), { t: 'judge', ok: true }), 'jugé avant GO'); ok(mv(P(), { t: 'go' }), '3 2 1'); ok(st.go === env.now + 350 + 2700, 'heure du départ'); if (!solo && st.mode !== 'duo') ok(!mv(P(), { t: 'judge', ok: true }), "l'équipe se juge"); ok(mv(J(), { t: 'judge', ok: good }), 'jugé'); }
         } else {
           if (st.readers[0]) ok(!mv(st.readers[0], { t: 'answer', list: ['x'] }), 'le lecteur répond');
           const w = E.need(st); if (w > 1) { mv(st.answering[0], { t: 'answer', list: ['chat'] }); ok(st.phase === 'play', 'éclair trop court'); }
@@ -179,10 +179,10 @@ with sync_playwright() as p:
         c, code, P = table(["Alice", "Bruno", "Chloé", "David", "Emma"], ""); a = P["Alice"]; assert a.locator("[data-voice=true][aria-pressed=true]").count(), "à voix haute par défaut"
         a.evaluate(RIG, [0.3, 0.4, 0.5, *TXT1, *FLASH]); a.click("[data-do=start]"); a.wait_for_selector("#announce:not([hidden])"); shot(a, "10-annonce"); [calm(q) for q in P.values()]
         s = state(a, code); by = lambda l: [P[u[6:]] if u[6:] in P else next(P[n] for n in P if n.replace("é", "_") == u[6:]) for u in l]; w, r = by(s["answering"]), by(s["readers"]); assert len(w) == 2, "autant de réponses dans chaque équipe"
-        assert w[0].locator("[data-judge]").count() == 0; shot(w[0], "10-pret"); shot(r[0], "10-lire"); w[0].click("[data-do=go]"); r[0].wait_for_selector("#count:not([hidden])"); w[0].wait_for_timeout(80); shot(w[0], "11-compte"); assert r[0].locator("[data-judge]").count() == 0, "on ne juge pas avant la fin du décompte"
+        assert w[0].locator("[data-judge]").count() == 0; shot(w[0], "10-pret"); shot(r[0], "10-lire"); w[0].click("[data-do=go]"); r[0].wait_for_selector("#count:not([hidden])"); e = r[0].evaluate("[document.querySelector('#count').className, document.querySelectorAll('[data-judge]').length]"); assert e[0] == "n0" or not e[1], "on ne juge pas avant la fin du décompte"; shot(w[0], "11-compte")
         r[0].wait_for_selector("[data-judge='1']"); assert w[0].locator("[data-judge]").count() == 0; r[0].wait_for_selector("#count", state="hidden"); assert r[0].locator("#g-next .back.vf").count() and r[0].locator("#g-main .hint").is_visible(), "la question aux juges disparaît quand la carte suivante est une Éclair"; shot(r[0], "11-juger"); r[0].click("[data-judge='1']"); w[0].wait_for_selector("[data-do=bank]"); shot(w[0], "12-paire")
         r[0].click("[data-do=fix]"); w[0].wait_for_selector(".verdict.ko"); r[0].click("[data-do=fix]"); w[0].wait_for_selector(".verdict.ok"); w[0].click("[data-do=more]"); r[0].wait_for_selector(".vf .band.cur"); calm(r[0]); shot(r[0], "13-eclair-juge")
-        for i in range(4): r[0].wait_for_function(f"document.querySelectorAll('.vf .band:not(.hid)').length === {i + 1}"); r[0].wait_for_timeout(250); r[0].click("[data-judge='1']")
+        for i in range(4): r[0].wait_for_function(f"document.querySelectorAll('.vf .band:not(.hid)').length === {i + 1}"); r[0].wait_for_timeout(400); r[0].click("[data-do=go]"); r[0].wait_for_selector("[data-judge='1']"); i == 1 and shot(r[0], "13-eclair-go"); r[0].click("[data-judge='1']")
         w[0].wait_for_selector("[data-do=bank]"); assert "2 points" in w[0].inner_text(".bankit"); w[0].click("[data-do=bank]"); w[0].wait_for_function("document.querySelector('.sc:not(.on) b')"); w[0].wait_for_timeout(500); s = state(a, code); assert sorted(t["pts"] for t in s["tm"]) == [0, 2]; print("à voix haute : décompte, jugement, correction, éclair, encaissé : ok")
         for n, wd, h in [("petit", 320, 568), ("couche", 667, 375), ("grand", 1280, 800)]: q = w[0]; calm(q); q.set_viewport_size({"width": wd, "height": h}); shot(q, "14-" + n); fits(q, n)
 
@@ -227,15 +227,14 @@ with sync_playwright() as p:
     if PART == "solo":  # un seul écran, sans téléphone
         for lab, wd, h, eq in [("tablette", 1180, 820, 3), ("telephone", 375, 667, 2)]:
             t = ctx(wd, h, 1).new_page(); t.set_default_timeout(12000); t.on("pageerror", lambda e: errors.append(str(e))); t.on("dialog", lambda d: d.accept()); t.goto(URL + "?solo&rapide"); t.wait_for_selector("[data-solo]"); shot(t, f"18-solo-{lab}"); fits(t, lab)
-            t.evaluate(RIG, [0.3, 0.4, *TXT1, *FLASH]); t.click(f"[data-solo='{eq}']"); t.wait_for_selector(".front"); calm(t); n = 0; shot(t, f"18-jeu-{lab}"); fits(t, "jeu " + lab); inview(t, "[data-do=go]", "1, 2, 3")
+            t.evaluate(RIG, [0.3, 0.4, *TXT1, *FLASH]); t.click(f"[data-solo='{eq}']"); t.wait_for_selector(".front"); calm(t); n = 0; shot(t, f"18-jeu-{lab}"); fits(t, "jeu " + lab); inview(t, "[data-do=go]", "3, 2, 1")
             while not t.locator("body[data-phase=end]").count():
                 n += 1; assert n < 120; good = n % 4 != 0; t.wait_for_selector("[data-do=go], [data-judge]")
-                if t.locator("[data-do=go]").count():
-                    t.evaluate("() => { window.__n ??= Date.now; const d = window.__n; window.__o = (window.__o || 0) + 4000; Date.now = () => d.call(Date) + window.__o; }") if n > 1 else None; t.click("[data-do=go]"); t.evaluate("() => { const f = Date.now; window.__n ??= f; window.__o = (window.__o || 0) + 4000; const d = window.__n; Date.now = () => d.call(Date) + window.__o; }")
+                fl = t.locator(".front.vf").count(); fl and n == 2 and shot(t, f"18-eclair-{lab}")
+                for i in range(4 if fl and good else 1):
+                    if fl: t.wait_for_function(f"document.querySelectorAll('.vf .band:not(.hid)').length === {i + 1}")
+                    t.wait_for_selector("[data-do=go]"); t.wait_for_timeout(400 if i else 0); t.click("[data-do=go]"); n == 1 and (t.wait_for_selector("#count.n3"), shot(t, f"18-trois-{lab}"), t.wait_for_selector("#count.n0"), shot(t, f"18-go-{lab}")); t.evaluate("() => { window.__n ??= Date.now; const d = window.__n; window.__o = (window.__o || 0) + 4000; Date.now = () => d.call(Date) + window.__o; }")
                     t.wait_for_selector("[data-judge]"); t.click(f"[data-judge='{int(good)}']")
-                else:
-                    if n == 2: shot(t, f"18-eclair-{lab}")
-                    for i in range(4 if good else 1): t.wait_for_function(f"document.querySelectorAll('.vf .band:not(.hid)').length === {i + 1}"); t.wait_for_timeout(60); t.click(f"[data-judge='{int(good)}']")
                 t.wait_for_selector(".verdict"); inview(t, "#g-bar .btn", "boutons"); t.click("[data-do=bank]" if good and n % 3 else "[data-do=more]" if good else "[data-do=next]"); t.wait_for_function("document.body.dataset.phase === 'end' || !document.querySelector('.verdict')")
             shot(t, f"18-fin-{lab}"); inview(t, "#g-bar [data-do=again]", "Rejouer"); t.click("#g-bar [data-do=again]"); t.wait_for_selector("[data-do=go], [data-judge]"); t.reload(); t.wait_for_selector("[data-do=go], [data-judge]"); t.click("[data-do=menu]"); t.click("#dlg [data-do=quit]"); t.click("#ask [data-do=no]"); assert t.is_hidden("#ask") and t.is_visible("#game"); t.click("#dlg [data-do=quit]"); t.click("#ask [data-do=yes]"); t.wait_for_selector("#home:not([hidden])"); print(f"sans téléphone sur {lab} : partie finie en {n} cartes, revanche, page rechargée : ok"); t.context.close()
 

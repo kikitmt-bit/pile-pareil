@@ -54,6 +54,18 @@ const clap = (at, v = 0.4, dest) => { for (const d of [0, 0.012, 0.026]) noise(a
 const toot = (m, at, d = 0.14, v = 0.16, dest) => { osc("sine", N(m) * 0.97, N(m), at, d, v, { attack: 0.02, glide: 0.3, dest }); osc("sine", N(m) * 2, N(m) * 2, at, d, v * 0.2, { attack: 0.03, dest }); };
 const pop = (at, f = 500, v = 0.35) => osc("sine", f, f * 2.2, at, 0.07, v, { echo: 0.2 });
 
+const bip = (at, m, d, v, dest) => { osc("sine", N(m), N(m), at, d, v, { echo: 0, dest }); osc("triangle", N(m), N(m), at, d, v * 0.4, { echo: 0, dest }); };
+
+// Le décompte : bip, bip, bip, BIP. Les quatre sont confiés d'avance à l'horloge du son, bien plus régulière que celle de l'affichage.
+let count = null;
+export function countIn(left, beat) { // left() : combien de millisecondes avant GO
+  hush(); if (!ctx || muted) return;
+  const mine = (count = ctx.createGain()); mine.connect(out);
+  const run = () => { if (count !== mine) return; const late = Math.min(0.15, ctx.outputLatency || 0); for (const k of [3, 2, 1, 0]) { const at = (left() - k * beat) / 1000 - late; if (at > -0.12) bip(Math.max(0, at), k ? 76 : 88, k ? 0.24 : 0.75, k ? 0.4 : 0.5, mine); } };
+  if (ctx.state === "running") run(); else ctx.resume().then(run).catch(() => {});
+}
+export function hush() { if (count) { count.disconnect(); count = null; } }
+
 // ---------- bruitages ----------
 let up = 0;
 const S = {
@@ -64,10 +76,8 @@ const S = {
   card: () => { noise(0, 0.18, 1.3, "bandpass", 700, 4200, 0.8); [67, 72].forEach((m, i) => marimba(m, 0.1 + i * 0.1, 0.26)); },
   turn: () => { [60, 64, 67].forEach((m, i) => uke(m, i * 0.05, 0.22)); [65, 69, 72].forEach((m, i) => uke(m, 0.24 + i * 0.05, 0.22)); },
   mine: () => { [67, 72, 76].forEach((m, i) => marimba(m, i * 0.09, 0.35)); vibes(79, 0.3, 0.16); },
-  one: () => { marimba(64, 0, 0.6); clap(0, 0.35); },
-  two: () => { marimba(67, 0, 0.6); clap(0, 0.35); },
-  three: () => { marimba(71, 0, 0.6); clap(0, 0.35); },
-  go: () => { [72, 76, 79, 84].forEach((m) => brass(m, 0, 0.4, 0.07)); clap(0, 0.5); thud(0, 0.5); },
+  bip: () => bip(0, 76, 0.24, 0.4),
+  go: () => bip(0, 88, 0.75, 0.5),
   show: () => { pop(0, 420, 0.5); marimba(60 + up, 0.02, 0.35); },
   flash: () => { noise(0, 0.12, 0.8, "highpass", 2500, 9000); for (let i = 0; i < 5; i++) osc("sawtooth", 1400 - i * 170, 500, i * 0.035, 0.05, 0.12); [76, 83].forEach((m, i) => vibes(m, 0.2 + i * 0.07, 0.16)); },
   good: () => { const k = Math.min(up, 5) * 2; [60, 64, 67, 72].forEach((m, i) => marimba(m + k, i * 0.07, 0.36)); brass(72 + k, 0.3, 0.34, 0.09); brass(76 + k, 0.3, 0.34, 0.07); clap(0.3, 0.4); clap(0.46, 0.4); },

@@ -8,10 +8,10 @@ En ligne : https://kikitmt-bit.github.io/pile-pareil/ (grand écran : `/tv`, un 
 
 ## Les règles
 - De 2 à 12 joueurs. Équipes de 2 ou 3 à partir de 4 joueurs ; à 3, un Juge contre les deux autres (5 pénalités et il a perdu) ; à 2, on joue ensemble avec trois ratés possibles.
-- L'équipe suivante lit la phrase et juge. **À voix haute** (« 1, 2, 3 », tout le monde répond en même temps) ou **en écrivant** (en secret, marche à distance).
+- L'équipe suivante lit la phrase et juge. **À voix haute** (« 3, 2, 1, GO » avec quatre bips, tout le monde répond à GO) ou **en écrivant** (en secret, marche à distance).
 - Pareil : la carte est gagnée. On encaisse, ou on tente la suivante, dont on voit déjà la valeur (1, 2, 3 points ou Éclair). Raté : on perd toutes les cartes du tour. Première équipe à 7 points.
 - À 3, chaque carte coûte une pénalité, quelle que soit sa couleur : elle est annoncée Facile, Moyenne ou Corsée, pas en points.
-- Éclair : quatre phrases d'affilée, sans décompte, 1 point. Joker : rendre une carte encaissée pour dire la première lettre de son mot (pas sur les choix ni les chiffres).
+- Éclair : quatre phrases d'affilée, chacune avec un décompte plus rapide, 1 point. Joker : rendre une carte encaissée pour dire la première lettre de son mot (pas sur les choix ni les chiffres).
 
 ## Les fichiers
 - `js/prompts.js` : les phrases, toutes écrites pour ce jeu, par niveau. `___` marque le trou, `#` un nombre, `@` un prénom de joueur, `^` une référence de grands (retirée avec « Avec des enfants »).

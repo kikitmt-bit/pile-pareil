@@ -311,12 +311,13 @@ dialog[open]{animation:dlg .35s cubic-bezier(.2,1.300,.4,1)}@keyframes dlg{from{
 #announce small{display:block;font-weight:900;font-size:clamp(17px,2.8vmin,34px)}#announce small:empty{display:none}
 #announce strong{display:block;font:400 clamp(38px,9vmin,120px)/1.05 var(--display);white-space:nowrap;width:max-content}
 @keyframes sweep{0%{transform:translateX(-110%) rotate(-3deg)}16%,80%{transform:rotate(-3deg)}100%{transform:translateX(110%) rotate(-3deg)}}
-#count{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:7}
-#count b{font:400 min(62vw,62vh)/1 var(--display);color:var(--paper);-webkit-text-stroke:clamp(8px,2vmin,22px) var(--ink);paint-order:stroke fill;animation:beat 1.2s both}
-#count.now b{font-size:clamp(46px,13vw,190px);text-align:center;animation:beat .9s both}
-#count{overflow:hidden}#count i{position:absolute;width:150vmax;height:150vmax;border-radius:50%;background:var(--tc);opacity:.94;animation:wipe 1.200s both}#count b{position:relative}#count.now i{background:var(--sun)}
-@keyframes wipe{from{transform:scale(0)}30%{transform:scale(1);opacity:.94}75%{opacity:.94}to{opacity:0;transform:scale(1)}}
-@keyframes beat{from{transform:scale(1.7) rotate(-8deg)}22%{transform:none}80%{transform:none;opacity:1}to{transform:scale(.8);opacity:0}}
+#count{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:7;overflow:hidden}
+#count i{position:absolute;inset:0;background:var(--tc);opacity:.95}#count.n3 i{animation:veil3 .18s both}@keyframes veil3{from{opacity:0}}
+#count b{position:relative;font:400 min(62vw,62vh)/1 var(--display);color:var(--paper);-webkit-text-stroke:clamp(8px,2vmin,22px) var(--ink);paint-order:stroke fill;animation:beat var(--b) both}
+#count small{position:absolute;inset:auto 0 max(7vh,24px);text-align:center;font-weight:900;font-size:clamp(20px,4.500vmin,46px);color:var(--ink)}
+#count.n0{animation:gone .9s both}#count.n0 i{background:var(--sun);opacity:1}#count.n0 b{font-size:min(38vw,62vh);white-space:nowrap;animation:hop .3s both}
+@keyframes beat{from{transform:scale(1.350)}18%{transform:none}70%{transform:none;opacity:1}to{transform:scale(.82);opacity:.25}}
+@keyframes hop{from{transform:scale(.72)}45%{transform:scale(1.1)}}@keyframes gone{70%{opacity:1}to{opacity:0}}
 .say{position:fixed;bottom:22vh;display:flex;align-items:flex-end;gap:4px;z-index:6;pointer-events:none;animation:rise 2.6s both}
 .say .pup{width:clamp(56px,11vmin,130px);animation:none}
 .say p{background:var(--paper);border:var(--line);border-radius:18px 18px 18px 4px;padding:6px 14px;margin-bottom:34px;line-height:1.15}

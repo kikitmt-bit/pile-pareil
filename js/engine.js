@@ -1,14 +1,17 @@
 // Les règles du jeu, sans affichage ni réseau. Seul l'appareil de l'hôte (l'arbitre) exécute apply().
 //
 // À 4 et plus : 2 à 4 équipes jouent chacune leur tour. L'équipe suivante lit la phrase, et ceux qui jouent doivent donner
-// la même réponse : à voix haute après « 1, 2, 3 », ou en l'écrivant chacun sur son téléphone. Tous pareil : la carte est
+// la même réponse : à voix haute, au GO d'un « 3, 2, 1, GO », ou en l'écrivant chacun sur son téléphone. Tous pareil : la carte est
 // gagnée, et l'équipe encaisse ou tente la suivante (dont on voit déjà la valeur). Raté : elle perd les cartes du tour.
 // Première équipe à 7 points. À 3 : un Juge lit, et prend une pénalité quand les deux autres disent pareil ; 5 et il perd.
 // À 2 : ensemble, le plus de points possible avant trois ratés. Sans téléphone (solo) : un seul écran pour tout le monde.
 import { PACKS } from "./prompts.js";
 
 export const GAME = "pile-pareil", VERSION = 3;
-export const MAX = 12, TEAM_MAX = 4, PENALTIES = 5, LIVES = 3, FLASH_S = 45, COUNT_MS = 3600;
+export const MAX = 12, TEAM_MAX = 4, PENALTIES = 5, LIVES = 3, FLASH_S = 45;
+// « 3, 2, 1, GO » : un temps bien régulier, plus rapide pour une Éclair. LEAD laisse à l'ordre le temps d'arriver sur tous les écrans.
+const LEAD = 350;
+export const beat = (st) => (st.card.flash ? 600 : 900);
 export const GOALS = [5, 7, 10], TIMERS = [0, 30, 60];
 export const TEAMS = [
   { name: "Les Rayures", c: "#FF7DB4", pat: "stripes" },
@@ -277,13 +280,13 @@ export function apply(st, env, uid, a) {
       if (waitingFor(st, env).every((u) => filled(st, u))) reveal(st, env);
       return true;
     }
-    case "go": // à voix haute : « 1, 2, 3 » sur tous les écrans
-      if (st.phase !== "play" || !st.voice || !now || st.go || st.card.flash || !(mayPlay || mayJudge)) return false;
-      st.go = env.now + COUNT_MS;
+    case "go": // à voix haute : « 3, 2, 1, GO » sur tous les écrans, pour chaque phrase, même d'une Éclair
+      if (st.phase !== "play" || !st.voice || !now || st.go || !(mayPlay || mayJudge)) return false;
+      st.go = env.now + LEAD + 3 * beat(st);
       return true;
     case "judge": // à voix haute : l'équipe qui lit dit si c'était pareil
-      if (st.phase !== "play" || !st.voice || !now || !mayJudge || (!st.card.flash && !st.go) || (st.card.flash && a.k !== st.k)) return false;
-      if (a.ok) { st.good++; if (st.card.flash && st.k < 3) { st.k++; return true; } }
+      if (st.phase !== "play" || !st.voice || !now || !mayJudge || !st.go || (st.card.flash && a.k !== st.k)) return false;
+      if (a.ok) { st.good++; if (st.card.flash && st.k < 3) { st.k++; st.go = 0; return true; } }
       verdict(st, !!a.ok);
       return true;
     case "fix": { // on corrige : l'équipe qui lit accorde une réponse presque pareille, ou s'est trompée de bouton
