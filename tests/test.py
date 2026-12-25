@@ -48,6 +48,7 @@ ENGINE = r"""async () => {
   ok(new Set(txt).size === all.length, 'en double : ' + all.filter((p, i) => txt.indexOf(txt[i]) !== i).join(' | '));
   for (const [n, l] of Object.entries(PACKS)) for (const p of l) { const q = E.parse(p); kinds[n + ':' + q.k] = (kinds[n + ':' + q.k] || 0) + 1;
     ok(p.length < 90 && (/___/.test(q.t) || /\?$/.test(q.t)), 'sans trou : ' + p); ok(n !== 'flash' || (q.k === 'txt' && /___/.test(q.t)), 'éclair : ' + p); ok(q.k !== 'pick' || (q.o.length === 2 && q.o.every((o) => o && o.length <= 28)), 'choix : ' + p); }
+  ok(!all.some((p) => E.parse(p).k === 'pick'), 'question fermée : ' + all.filter((p) => E.parse(p).k === 'pick').join(' | '));
   ok(!txt.some((p) => /mouton|brebis|agneau|troupeau|berger/.test(p)), 'pas de moutons');
   ok(new Set(all.map(E.mark)).size > all.length * 0.98, 'marques en double');
   const stat = { parties: 0, voix: 0, éclair: 0, joker: 0, accordé: 0, tentées: 0, v1: 0, v2: 0, v3: 0 }, R = Math.random;
@@ -112,7 +113,7 @@ ENGINE = r"""async () => {
 
 # On choisit les cartes qui sortent : [hasard de la carte, symbole, phrases…]. Une carte est toujours tirée un coup d'avance.
 # Au lancement : partie, équipe, numéro, carte, suivante. Ensuite : numéro, suivante.
-TXT1, TXT2, PICK1, WHO2, NUM3 = [0.1, 0, 0.7], [0.5, 0.4, 0.6], [0.1, 0.4, 0.97], [0.5, 0.7, 0.05], [0.7, 0, 0.1]
+TXT1, TXT2, PICK1, WHO2, NUM3 = [0.1, 0, 0.7], [0.5, 0.4, 0.6], [0.5, 0.4, 0.1, 0], [0.5, 0.7, 0.05], [0.7, 0, 0.1]
 FLASH = [0.95, 0.7, 0.2, 0.3, 0.4, 0.5]
 RIG = "l => { window.__q = l; window.__rand = () => (window.__q.length ? window.__q.shift() : Math.random()); }"
 CARD = "[document.querySelector('#g-card [data-rid]')?.dataset.rid, document.body.dataset.phase].join()"
@@ -155,6 +156,7 @@ with sync_playwright() as p:
     if PART == "ecrit":
         c, code, P = table(["Alice", "Bruno", "Chloé", "David"]); a, b = P["Alice"], P["Bruno"]
         assert a.locator(".team").count() == 2 and b.locator("[data-do=start]").count() == 0; shot(a, "2-salon"); fits(a, "salon")
+        a.click("#opts summary"); a.fill("#o-custom", "Camping ou hôtel ?"); a.evaluate("document.activeElement.blur()"); a.wait_for_function("document.querySelector('#opts-sum').textContent.includes('à vous')"); a.click("#opts summary")
         a.click("[data-voice=false]"); a.wait_for_selector("[data-voice=false][aria-pressed=true]"); b.wait_for_function("document.querySelector('#how-txt').textContent.includes('En écrivant')"); a.click("[data-do=mix]"); b.wait_for_selector("#draw .tk", state="attached"); [q.wait_for_selector("#draw", state="hidden") for q in P.values()]
         a.evaluate(RIG, [0.3, 0.4, 0.5, *TXT1, *FLASH]); a.click("[data-do=start]"); w, r = split(P); assert len(w) == 2 and len(r) == 2; shot(w[0], "3-ecrire"); shot(r[0], "3-lire"); fits(w[0], "écriture")
         w[0].set_viewport_size({"width": 375, "height": 360}); inview(w[0], "#ans-in", "champ avec clavier"); inview(w[0], ".band.cur", "phrase avec clavier"); shot(w[0], "3-clavier"); w[0].set_viewport_size({"width": 375, "height": 667})

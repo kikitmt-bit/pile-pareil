@@ -256,7 +256,7 @@ function renderLobby() {
     const box = (k, l, t) => `<label class="check"><input type="checkbox" data-opt="${k}" ${o[k] ? "checked" : ""}><span>${l}<small>${t}</small></span></label>`;
     put("#o-pack", box("kids", "Avec des enfants", "Sans les questions de culture pour les grands") + (!SOLO && all.length === 2 ? "" : box("choose", few ? "Le Juge choisit la phrase" : "Les adversaires choisissent la phrase", few ? "Il voit les 3 de la carte, et prend la pire" : "Ils voient les 3 de la carte, et prennent la pire")) + box("piment", "Avec piment", "Des phrases coquines en plus, pour jouer entre grands"));
     if (document.activeElement !== $("#o-custom")) $("#o-custom").value = o.custom.join("\n");
-    $("#opts-sum").textContent = [!few && pts(o.goal), !voice && o.timer && o.timer + " s", o.kids && "enfants", o.choose && (SOLO || all.length !== 2) && "phrase au choix", o.piment && "piment", o.custom.length && `${o.custom.length} phrases à vous`].filter(Boolean).join(", ");
+    $("#opts-sum").textContent = [!few && pts(o.goal), !voice && o.timer && o.timer + " s", o.kids && "enfants", o.choose && (SOLO || all.length !== 2) && "phrase au choix", o.piment && "piment", o.custom.length && `${o.custom.length} phrase${o.custom.length > 1 ? "s" : ""} à vous`].filter(Boolean).join(", ");
   }
   const why = E.startProblem(st, online);
   put("#lobby-foot", SOLO ? "" : h ? `${all.length >= 4 ? `<button class="btn ghost" data-do="mix">Tirer au sort</button>` : ""}<button class="btn grow" data-do="start" ${why ? "disabled" : ""}>${why || "Lancer la partie"}</button>`

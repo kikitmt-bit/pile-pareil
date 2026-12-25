@@ -129,10 +129,9 @@ function pack(st, name) {
   const o = st.opts;
   if (name === "custom") return o.custom || [];
   let l = PACKS[name];
-  if (name === "n1") l = [...l, ...PACKS.debat];
   if (name === "n2" && o.piment && !o.kids) l = [...l, ...PACKS.piment, ...PACKS.piment]; // deux fois : pour qu'on en voie
   if (o.kids) l = l.filter((p) => p[0] !== "^");
-  if (st.mode === "duo") l = l.filter((p) => !["who", "pick"].includes(parse(p).k)); // à deux, un choix entre deux réponses se joue à pile ou face
+  if (st.mode === "duo") l = l.filter((p) => parse(p).k !== "who"); // à deux, « Qui ici… » n'a que deux réponses
   return l;
 }
 function drawFrom(st, rand, name, avoid = []) {

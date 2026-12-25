@@ -14,7 +14,7 @@ En ligne : https://kikitmt-bit.github.io/pile-pareil/ (grand écran : `/tv`, un 
 - Éclair : quatre phrases d'affilée, chacune avec un décompte plus rapide, 1 point. Joker : rendre une carte encaissée pour dire la première lettre de son mot (pas sur les choix ni les chiffres).
 
 ## Les fichiers
-- `js/prompts.js` : les phrases, toutes écrites pour ce jeu, par niveau. **Pas de questions fermées** (« A ou B ? », oui ou non) : à peine une poignée, absurdes, dans la liste `debat`, et jamais à deux joueurs, tout comme « Qui ici… ». `___` marque le trou, `#` un nombre, `@` un prénom de joueur, `^` une référence de grands (retirée avec « Avec des enfants »).
+- `js/prompts.js` : les phrases, toutes écrites pour ce jeu, par niveau. **Pas de questions fermées** (« A ou B ? », oui ou non) : aucune, et à deux joueurs « Qui ici… » ne sort pas non plus. `___` marque le trou, `#` un nombre, `@` un prénom de joueur, `^` une référence de grands (retirée avec « Avec des enfants »).
 - `js/engine.js` : les règles et la comparaison des réponses (accents, articles, pluriels, chiffres, petites fautes).
 - `js/host.js` : l'arbitre. Un seul appareil applique les règles ; s'il disparaît, un autre prend le relais.
 - `js/net.js` : la synchronisation Firebase, sur la même base que Le Siècle Noir et Mots Louches. `js/localnet.js` : le même réseau dans un seul navigateur, pour `?solo` et pour tester (`?local=Nom`).

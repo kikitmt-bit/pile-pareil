@@ -7,10 +7,9 @@
 //   n2 (2 points) : plusieurs réponses tentantes, ou une référence qui dépend de l'âge ; une fois sur trois
 //   n3 (3 points) : il faut vraiment penser comme les autres (chiffres, imagination) ; une fois sur cinq
 //   flash         : quatre d'affilée, donc une suite qui vient toute seule… et un piège à côté (« La Belle et ___ »)
-//   debat         : les rares choix fermés, absurdes, un toutes les dix cartes à 1 point environ, jamais à deux joueurs
 // « ___ » marque le trou. Pour ajouter une phrase : une ligne entre guillemets, au bon niveau. Un signe au début précise le genre :
 //   # une réponse en chiffres   @ une réponse qui est un des joueurs   ^ une référence de grands (retirée en version enfants)
-// « Ma question ? [oui|non] » donne deux boutons.
+// « Ma question ? [oui|non] » donne deux boutons : gardé pour les phrases des joueurs, le jeu n'en propose aucune.
 
 export const PACKS = {
   n1: [
@@ -62,14 +61,6 @@ export const PACKS = {
     "Si je dis « cheval », vous dites : ___", "Si je dis « souris », vous dites : ___", "Si je dis « glace », vous dites : ___", "Si je dis « bouchon », vous dites : ___", "Si je dis « avocat », vous dites : ___", "Si je dis « baguette », vous dites : ___",
     "Si je dis « puce », vous dites : ___", "Si je dis « mousse », vous dites : ___", "Si je dis « ballon », vous dites : ___", "Si je dis « allô », vous dites : ___", "Si je dis « Titanic », vous dites : ___", "Si je dis « Marseille », vous dites : ___",
     "Si je dis « Londres », vous dites : ___", "Si je dis « Mario », vous dites : ___", "Si je dis « saucisse », vous dites : ___", "Si je dis « citron », vous dites : ___", "Si je dis « roi », vous dites : ___", "Si je dis « clé », vous dites : ___",
-  ],
-
-  debat: [
-    "Pain au chocolat ou chocolatine ?", "La tomate ? [fruit|légume]", "Le papier toilette, la feuille se met ? [devant|derrière]", "Les céréales ou le lait, on verse quoi en premier ? [céréales|lait]",
-    "Pleurer du ketchup ou transpirer de la mayonnaise ? [ketchup|mayonnaise]", "Des orteils à la place des doigts, ou l'inverse ? [des orteils|l'inverse]", "Se battre contre un canard géant ou cent mini-chevaux ? [canard géant|mini-chevaux]", "Rire comme un cochon ou éternuer comme un éléphant ? [cochon|éléphant]",
-    "Un pet dans l'ascenseur ? [on avoue|on se tait]", "Peut-on faire pipi dans la mer ? [oui|non]", "Peut-on remettre son slip à l'envers ? [oui|non]", "Chanter au lieu de parler, ou danser au lieu de marcher ? [chanter|danser]",
-    "Sentir le fromage ou sentir le poisson ? [le fromage|le poisson]", "De l'ananas sur la pizza ? [oui|non]", "Un hot-dog, c'est un sandwich ? [oui|non]", "Avoir trois bras ou trois jambes ? [bras|jambes]",
-    "Un chewing-gum tombé par terre, on le reprend ? [oui|non]", "Le dernier morceau de pizza ? [on demande|on le prend]",
   ],
 
   n2: [
@@ -211,6 +202,6 @@ export const PACKS = {
     "Le lendemain de fête, on ___", "Quand on a trop bu, on ___", "Au lit, il y en a toujours un qui ___", "Nu, on est tous ___", "Un sex-symbol : ___", "Le remède contre la gueule de bois : ___",
     "Une chose à ne jamais dire au lit : ___", "Un ex, ça sert à ___", "La taille, ça ___", "Après l'amour, on ___", "Les nudistes jouent au ___", "Un nom de boîte de nuit : ___",
     "#Combien de verres avant de danser ?", "#Combien de rendez-vous avant le premier baiser ?", "#À quelle heure finit une bonne soirée ?", "@Qui ici a déjà dansé sur une table ?", "@Qui ici écrit encore à son ex ?", "@Qui ici a le plus de dossiers ?",
-    "@Qui ici finit toujours la soirée en dernier ?", "@Qui ici drague le plus mal ?", "Peut-on péter devant l'autre ? [oui|non]", "Peut-on rester ami avec son ex ? [oui|non]",
+    "@Qui ici finit toujours la soirée en dernier ?", "@Qui ici drague le plus mal ?", "Le premier pet devant l'autre, c'est au bout de ___", "Quand on croise son ex, il faut ___",
   ],
 };
