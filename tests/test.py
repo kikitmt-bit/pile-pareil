@@ -215,6 +215,15 @@ with sync_playwright() as p:
             w.click() if w.count() else a.click("#g-bar .btn"); a.wait_for_function("document.body.dataset.phase === 'end' || !document.querySelector('.verdict')"); assert n < 60
             if f == "choix": s = state(a, code)["card"]; assert s["v"] == v and not s.get("flash"), "la carte choisie doit sortir"
         shot(a, "16-duo-fin"); assert reste == 0 and "point" in a.inner_text("#g-main h2") and a.inner_text("#g-bar [data-do=lobby]") == "Salon", reste; print(f"à 2, ensemble, cinq ratés, {n} cartes choisies : ok")
+        a.click("#g-bar [data-do=lobby]"); a.wait_for_selector("#lobby:not([hidden])"); a.click("[data-voice=true]"); a.wait_for_selector("[data-voice=true][aria-pressed=true]"); a.click("[data-do=start]"); mal = []
+        for k in range(4):  # de vive voix, les prénoms ne passent jamais derrière les boutons, quel que soit le téléphone
+            split(P); a.click("[data-do=go]") if a.locator("[data-do=go]").count() else None
+            while not a.locator(".verdict:not(.wait)").count(): a.evaluate("v => document.querySelector(`[data-judge='${v}']`)?.click()", k % 2); a.wait_for_timeout(150)
+            a.wait_for_selector("#g-bar .btn")
+            for w, h in ((360, 640), (375, 667), (360, 720), (412, 732), (360, 760), (412, 780), (393, 800), (412, 850), (412, 915)):
+                a.set_viewport_size({"width": w, "height": h}); a.wait_for_timeout(120); d = a.evaluate("document.querySelector('#g-bar').getBoundingClientRect().top + 3 - Math.max(...[...document.querySelectorAll('.thinkers li span')].map((e) => e.getBoundingClientRect().bottom))"); d < 0 and mal.append((k, w, h, round(d))); (w, h) == (412, 780) and shot(a, f"16-duo-voix-{k}")
+            a.set_viewport_size({"width": 375, "height": 667}); w = a.locator("[data-worth='2']"); (w if w.count() else a.locator("#g-bar .btn").first).click(); a.wait_for_function("!document.querySelector('.verdict')")
+        assert not mal, f"prénoms cachés : {mal}"; print("à 2, de vive voix, prénoms visibles sur neuf téléphones : ok")
 
     if PART == "reprise":
         c, code, P = table(["Alice", "Bruno", "Chloé", "David"]); a, b, d = P["Alice"], P["Bruno"], P["David"]; a.click("[data-voice=false]"); a.wait_for_selector("[data-voice=false][aria-pressed=true]"); a.evaluate(RIG, [0.3, 0.4, 0.5, *TXT1, *TXT2]); a.click("[data-do=start]"); split(P)
