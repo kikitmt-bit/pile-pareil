@@ -20,7 +20,7 @@ En ligne : https://kikitmt-bit.github.io/pile-pareil/ (grand écran : `/tv`, un 
 - `js/net.js` : la synchronisation Firebase, sur la même base que Le Siècle Noir et Mots Louches. `js/localnet.js` : le même réseau dans un seul navigateur, pour `?solo` et pour tester (`?local=Nom`).
 - `js/main.js`, `css/style.css` : les écrans. `js/socks.js` : les marionnettes, chaussettes et cartes. `js/fx.js` : les animations. `js/sound.js` : les sons et la musique, fabriqués par le navigateur.
 - `css/fonts/` : les deux polices (Lilita One et Nunito, licence OFL), servies par le jeu.
-- **Tester** : `python tests/test.py` (Chrome + Playwright), dix parties, trois à la fois (`ENSEMBLE=4` pour quatre).
+- **Tester** : `python tests/test.py` (Chrome + Playwright), onze parties, trois à la fois (`ENSEMBLE=4` pour quatre).
 - **L'univers** : des marionnettes en chaussette crient « Chips ! » dans une bulle, et cette bulle est le logo (`logo()` dans `js/socks.js`). Gagné : la bulle, des chaussettes et des chips qui volent. Raté : le ciel se couvre et il pleut.
 - **Clavier d'iPhone** : il recouvre la page sans la réduire. `squeeze()` dans `js/main.js` resserre alors le jeu dans la partie visible (classe `kb`).
 - **Images** : `python tools/images.py` refait les icônes et `og.jpg`.

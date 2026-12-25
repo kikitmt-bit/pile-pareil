@@ -1,13 +1,13 @@
 """Teste tout dans Chrome, sans toucher à Firebase. Captures dans tests/captures/.
 Usage : python tests/test.py             (toutes les parties, trois à la fois)
-        python tests/test.py voix tele   (seulement celles-là : moteur, ecrit, voix, reprise, tele, solo, ensemble, trio, duo, bots)"""
-import functools, http.server, os, subprocess, sys, threading, time
+        python tests/test.py voix tele   (seulement celles-là : moteur, ecrit, voix, reprise, tele, solo, ensemble, trio, duo, duovoix, bots)"""
+import functools, http.server, os, re, subprocess, sys, threading, time
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "captures"; OUT.mkdir(exist_ok=True)
-PARTS = ["tele", "solo", "ecrit", "voix", "reprise", "duo", "ensemble", "moteur", "trio", "bots"]  # les plus longues d'abord
+PARTS = ["tele", "solo", "ecrit", "voix", "reprise", "duo", "duovoix", "ensemble", "moteur", "trio", "bots"]  # les plus longues d'abord
 
 if len(sys.argv) != 2:  # chaque partie dans son propre processus, trois à la fois (au-delà, 8 Go de mémoire ne suivent plus)
     from concurrent.futures import ThreadPoolExecutor
@@ -215,11 +215,14 @@ with sync_playwright() as p:
             w.click() if w.count() else a.click("#g-bar .btn"); a.wait_for_function("document.body.dataset.phase === 'end' || !document.querySelector('.verdict')"); assert n < 60
             if f == "choix": s = state(a, code)["card"]; assert s["v"] == v and not s.get("flash"), "la carte choisie doit sortir"
         shot(a, "16-duo-fin"); assert reste == 0 and "point" in a.inner_text("#g-main h2") and a.inner_text("#g-bar [data-do=lobby]") == "Salon", reste; print(f"à 2, ensemble, cinq ratés, {n} cartes choisies : ok")
-        a.click("#g-bar [data-do=lobby]"); a.wait_for_selector("#lobby:not([hidden])"); a.click("[data-voice=true]"); a.wait_for_selector("[data-voice=true][aria-pressed=true]"); a.click("[data-do=start]"); mal = []
+
+    if PART == "duovoix":
+        css = re.findall(r"@keyframes ([\w-]+)", (ROOT / "css/style.css").read_text(encoding="utf-8")); assert len(css) == len(set(css)), "deux animations du même nom : " + str([x for x in css if css.count(x) > 1])
+        c, code, P = table(["Alice", "Bruno"]); a, b = P.values(); a.click("[data-do=start]"); mal = []
         for k in range(4):  # de vive voix, les prénoms ne passent jamais derrière les boutons, quel que soit le téléphone
             split(P); a.click("[data-do=go]") if a.locator("[data-do=go]").count() else None
             while not a.locator(".verdict:not(.wait)").count(): a.evaluate("v => document.querySelector(`[data-judge='${v}']`)?.click()", k % 2); a.wait_for_timeout(150)
-            a.wait_for_selector("#g-bar .btn")
+            a.wait_for_selector("#g-bar .btn"); m = a.evaluate("async () => { let m = 99; const t = performance.now(); while (performance.now() - t < 1300) { for (const l of document.querySelectorAll('.thinkers li')) m = Math.min(m, l.querySelector('span').getBoundingClientRect().top - l.querySelector('.pup').getBoundingClientRect().bottom); await new Promise(requestAnimationFrame); } return m; }"); assert m > -3, f"une marionnette mord sur son prénom : {m}"
             for w, h in ((360, 640), (375, 667), (360, 720), (412, 732), (360, 760), (412, 780), (393, 800), (412, 850), (412, 915)):
                 a.set_viewport_size({"width": w, "height": h}); a.wait_for_timeout(120); d = a.evaluate("document.querySelector('#g-bar').getBoundingClientRect().top + 3 - Math.max(...[...document.querySelectorAll('.thinkers li span')].map((e) => e.getBoundingClientRect().bottom))"); d < 0 and mal.append((k, w, h, round(d))); (w, h) == (412, 780) and shot(a, f"16-duo-voix-{k}")
             a.set_viewport_size({"width": 375, "height": 667}); w = a.locator("[data-worth='2']"); (w if w.count() else a.locator("#g-bar .btn").first).click(); a.wait_for_function("!document.querySelector('.verdict')")
