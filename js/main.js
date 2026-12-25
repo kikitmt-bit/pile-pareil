@@ -160,11 +160,11 @@ function onState(p) {
   if (st.phase === "end" && endSeen !== st.gid) finale(!!p);
   if (!p) return;
   if (E.playing(p) && p.phase === "reveal" && p.ok && p.gid === st.gid && !duo()) { const was = trio() ? p.tm[p.turn].pen : p.tm[p.turn].pts, now = trio() ? st.tm[p.turn].pen : st.tm[p.turn].pts; if (now > was && from.length) { const c = document.querySelectorAll("#g-top .sc")[p.turn]; if (c) flyTo(from, c); } } // les cartes du fil filent vers le score
-  if (newGame) { sfx("mine"); announce(duo() ? "C'est parti !" : trio() ? `${plain(st.tm[st.turn].n)} est le Juge` : `${T(st.turn).name} commencent`, duo() ? "Trois ratés et c'est fini" : trio() ? "Les deux autres répondent" : `Premiers à ${pts(st.opts.goal)}`, tcolor(st.turn), heads(st.turn)); }
+  if (newGame) { sfx("mine"); announce(duo() ? "C'est parti !" : trio() ? `${plain(st.tm[st.turn].n)} est le Juge` : `${T(st.turn).name} commencent`, duo() ? `${E.LIVES} ratés et c'est fini` : trio() ? "Les deux autres répondent" : `Premiers à ${pts(st.opts.goal)}`, tcolor(st.turn), heads(st.turn)); }
   else if (newCard) {
     const swap = !duo() && p.turn !== st.turn, bank = swap && p.phase === "reveal" && p.ok, fl = st.card.flash;
     sfx(bank ? "bank" : fl ? "flash" : swap ? "turn" : "card");
-    if (fl) announce("Carte Éclair !", st.voice ? "Répondez du tac au tac" : "4 phrases, à toute vitesse", "#FFD23F");
+    if (fl) announce("Carte Éclair !", duo() ? "Un bonus : rien à perdre" : st.voice ? "Répondez du tac au tac" : "4 phrases, à toute vitesse", "#FFD23F");
     else if (swap) announce(answering() && !TELE ? "À toi de jouer !" : trio() ? `${plain(st.tm[st.turn].n)} est le Juge` : `Au tour ${des(st.turn).replace(/&#\d+;/g, "")}`, bank && !trio() ? `${T(p.turn).name} encaissent ${pts(E.sum(st.tm[p.turn].cards) - E.sum(p.tm[p.turn].cards))}` : "", tcolor(st.turn), heads(st.turn));
   }
   if (newCard && answering()) buzz(60);
@@ -235,12 +235,12 @@ function renderLobby() {
 
   $("#how").hidden = SOLO || (!h && !all.length);
   put("#o-voice", h ? seg([[true, "À voix haute"], [false, "En écrivant"]], o.voice, "voice") : "");
-  put("#how-txt", `${h ? "" : `<b>${voice ? "À voix haute." : "En écrivant."}</b> `}${o.voice && bots ? "Les robots ne savent pas parler : cette partie se fera en écrivant." : voice ? "« 3, 2, 1, GO », et toute l'équipe répond en même temps. Il faut être dans la même pièce." : "Chacun écrit en secret sur son téléphone. Marche aussi à distance."}`);
+  put("#how-txt", `${h ? "" : `<b>${voice ? "À voix haute." : "En écrivant."}</b> `}${o.voice && bots ? "Les robots ne savent pas parler : cette partie se fera en écrivant." : voice ? `« 3, 2, 1, GO », et ${all.length === 2 ? "vous répondez" : all.length === 3 ? "les deux qui jouent répondent" : "toute l'équipe répond"} en même temps. Il faut être dans la même pièce.` : "Chacun écrit en secret sur son téléphone. Marche aussi à distance."}`);
 
-  if (SOLO) put("#players", `<h2>Combien d'équipes ?</h2><p>Faites des équipes de 2 ou 3 autour de cet écran. L'équipe suivante lit la phrase et juge.</p>
-    <div class="solo-pick"><button data-solo="1"><span>${lone(0, "happy")}${lone(2, "happy")}</span><b>À 2, ensemble</b></button>${[2, 3, 4].map((n) => `<button data-solo="${n}"><span>${E.TEAMS.slice(0, n).map((t, i) => puppet({ ...t, hat: i * 3, mood: "happy" })).join("")}</span><b>${n} équipes</b></button>`).join("")}</div>`);
+  if (SOLO) put("#players", `<h2>Vous êtes combien ?</h2><p>Un seul écran, posé au milieu. À partir de 4, faites des équipes de 2 ou 3.</p>
+    <div class="solo-pick"><button data-solo="1"><span>${lone(0, "happy")}${lone(2, "happy")}</span><b>2 ou 3</b><small>tous ensemble</small></button>${[[2, "4 à 6"], [3, "6 à 9"], [4, "8 à 12"]].map(([n, l]) => `<button data-solo="${n}"><span>${E.TEAMS.slice(0, n).map((t, i) => puppet({ ...t, hat: i * 3, mood: "happy" })).join("")}</span><b>${l}</b><small>${n} équipes</small></button>`).join("")}</div>`);
   else if (all.length < 4) {
-    const txt = all.length === 3 ? "<b>À 3, chacun pour soi.</b> Chacun son tour, le Juge lit la phrase aux deux autres. À 4, on passe aux équipes." : all.length === 2 ? "<b>À 2, vous jouez ensemble :</b> le plus de points possible avant trois ratés. À 4, on passe aux équipes." : TELE ? "On attend les joueurs…" : "Invite les autres : il faut être au moins 2, et c'est meilleur à partir de 4.";
+    const txt = all.length === 3 ? `<b>À 3, chacun pour soi.</b> Chacun son tour est le Juge. Si les deux autres disent pareil, il prend une pénalité. À ${E.PENALTIES}, il a perdu.` : all.length === 2 ? `<b>À 2, vous jouez ensemble :</b> le plus de points possible avant ${E.LIVES} ratés. Vous choisissez la difficulté de chaque carte.` : TELE ? "On attend les joueurs…" : "Invite les autres : il faut être au moins 2, et c'est meilleur à partir de 4.";
     put("#players", `<div class="crowd">${all.map((u) => who(u)).join("")}</div><p class="mode">${txt}</p>`);
   } else {
     const k = Math.max(E.wanted(all.length), ...teams.map((t, i) => (t.length ? i + 1 : 0)));
@@ -249,14 +249,14 @@ function renderLobby() {
   }
   put("#benched", (out.length ? `<p>Partie pleine (${E.MAX} joueurs) : ${names(out)} regarde${out.length > 1 ? "nt" : ""}.</p>` : "")
     + (h && !TELE && (bots || all.length < 2) ? `<p class="botline">${all.length < E.MAX ? `<button class="pill" data-do="bots">${bots ? "Encore un robot" : "Essayer avec un robot"}</button>` : ""}${bots ? `<button class="pill" data-do="nobots">Retirer les robots</button>` : ""}</p>` : ""));
-  $("#opts").hidden = !h || (TELE && !SOLO); $("#f-timer").hidden = SOLO || voice;
+  $("#opts").hidden = !h || (TELE && !SOLO); $("#f-timer").hidden = SOLO || voice; const few = !SOLO && all.length < 4; $("#f-goal").hidden = few;
   if (h) {
     put("#o-goal", seg(E.GOALS.map((v) => [v, pts(v)]), o.goal, "goal"));
     put("#o-timer", seg(E.TIMERS.map((v) => [v, v ? v + " s" : "Libre"]), o.timer, "timer"));
     const box = (k, l, t) => `<label class="check"><input type="checkbox" data-opt="${k}" ${o[k] ? "checked" : ""}><span>${l}<small>${t}</small></span></label>`;
-    put("#o-pack", box("kids", "Avec des enfants", "Sans les questions de culture pour les grands") + box("choose", "Les adversaires choisissent la phrase", "Ils voient les 3 de la carte, et prennent la pire") + box("piment", "Avec piment", "Des phrases coquines en plus, pour jouer entre grands"));
+    put("#o-pack", box("kids", "Avec des enfants", "Sans les questions de culture pour les grands") + (!SOLO && all.length === 2 ? "" : box("choose", few ? "Le Juge choisit la phrase" : "Les adversaires choisissent la phrase", few ? "Il voit les 3 de la carte, et prend la pire" : "Ils voient les 3 de la carte, et prennent la pire")) + box("piment", "Avec piment", "Des phrases coquines en plus, pour jouer entre grands"));
     if (document.activeElement !== $("#o-custom")) $("#o-custom").value = o.custom.join("\n");
-    $("#opts-sum").textContent = [pts(o.goal), !voice && o.timer && o.timer + " s", o.kids && "enfants", o.choose && "phrase au choix", o.piment && "piment", o.custom.length && `${o.custom.length} phrases à vous`].filter(Boolean).join(", ");
+    $("#opts-sum").textContent = [!few && pts(o.goal), !voice && o.timer && o.timer + " s", o.kids && "enfants", o.choose && (SOLO || all.length !== 2) && "phrase au choix", o.piment && "piment", o.custom.length && `${o.custom.length} phrases à vous`].filter(Boolean).join(", ");
   }
   const why = E.startProblem(st, online);
   put("#lobby-foot", SOLO ? "" : h ? `${all.length >= 4 ? `<button class="btn ghost" data-do="mix">Tirer au sort</button>` : ""}<button class="btn grow" data-do="start" ${why ? "disabled" : ""}>${why || "Lancer la partie"}</button>`
@@ -280,7 +280,7 @@ function renderGame() {
   document.body.dataset.phase = st.phase; document.body.dataset.pat = over ? "sky" : PAT();
   const goal = st.opts.goal, row = (t, i) => {
     const on = !over && i === st.turn && !duo(), score = trio() ? t.pen : t.pts, max = trio() ? E.PENALTIES : goal;
-    const line = duo() ? `<span class="lives" aria-label="${st.lives} ratés possibles">${[0, 1, 2].map((k) => sock(k < st.lives ? "#FF6B5E" : "rgba(34,32,58,.14)", "", k < st.lives ? "" : "gone")).join("")}</span>` : `<span class="line" aria-hidden="true">${Array.from({ length: max }, (_, k) => `<i class="${k < score ? "in" : ""}"></i>`).join("")}</span>`;
+    const line = duo() ? `<span class="lives" aria-label="${st.lives} ratés possibles">${Array.from({ length: E.LIVES }, (_, k) => sock(k < st.lives ? "#FF6B5E" : "rgba(34,32,58,.14)", "", k < st.lives ? "" : "gone")).join("")}</span>` : `<span class="line" aria-hidden="true">${Array.from({ length: max }, (_, k) => `<i class="${k < score ? "in" : ""}"></i>`).join("")}</span>`;
     return `<div class="sc ${on ? "on" : ""}" style="--tc:${tcolor(i)}"><span class="crew">${trio() ? face(t.n, on ? "wait" : "happy") : crew(i, "happy")}</span><span class="nm">${duo() ? "Votre score" : trio() ? tname(i) : `<i>Les </i>${T(i).name.slice(4)}`}</span><b>${score}${duo() ? "" : `<small>/${max}</small>`}</b>${line}</div>`;
   };
   put("#g-top", `<div class="scores n${st.tm.length}">${st.tm.map(row).join("")}</div><nav>${TELE ? `${SOLO ? "" : `<span class="joincode">Pour rejoindre : <b>${esc(code)}</b></span>`}<button class="ico wide" data-do="full" aria-label="Plein écran">${icon("full")}</button>` : ""}<button class="ico" data-do="menu" aria-label="Menu">${icon("menu")}</button></nav>`);
@@ -311,8 +311,8 @@ function drawCard() {
     const t = E.phrase(st).t;
     b = `<div class="band cur ${size(t)}"><span>${fill(t)}</span></div>`;
   }
-  put("#g-card", b ? `<div class="front v${v} ${rev ? "rev" : ""}" data-rid="${st.rid}"><span class="val">${c.flash ? `Éclair · ${trio() ? "4 phrases" : "1 point"}` : `${Array.from({ length: c.v }, () => sock("#FFFEFA")).join("")}${worth(c)}`}</span>${b}</div><span class="time" hidden></span>` : `<div class="hiddencard" data-rid="${st.rid}">${back(c)}<p>${c.flash ? "Quatre phrases à finir à toute vitesse" : trio() ? `Une carte ${worth(c).toLowerCase()}` : `Carte à ${pts(c.v)}`}</p></div><span class="time" hidden></span>`);
-  put("#g-next", `${back(st.next)}<p>La suivante<b>${worth(st.next)}</b></p>`);
+  put("#g-card", b ? `<div class="front v${v} ${rev ? "rev" : ""}" data-rid="${st.rid}"><span class="val">${c.flash ? `Éclair · ${trio() ? "4 phrases" : duo() ? "bonus" : "1 point"}` : `${Array.from({ length: c.v }, () => sock("#FFFEFA")).join("")}${worth(c)}`}</span>${b}</div><span class="time" hidden></span>` : `<div class="hiddencard" data-rid="${st.rid}">${back(c)}<p>${c.flash ? "Quatre phrases à finir à toute vitesse" : trio() ? `Une carte ${worth(c).toLowerCase()}` : `Carte à ${pts(c.v)}`}</p></div><span class="time" hidden></span>`);
+  put("#g-next", duo() && !st.next.flash ? "" : `${back(st.next)}<p>La suivante<b>${worth(st.next)}</b></p>`); // à deux, on la choisit
 }
 
 function drawChoose() {
@@ -323,7 +323,7 @@ function drawChoose() {
 const talk = () => (TELE || st.voice || !st.tm.some((t) => t.m.includes(uid())) ? "" : `<div class="talk">${(answering() ? TALK : HECKLE).map((t, i) => `<button data-say="${i}">${t}</button>`).join("")}</div>`);
 function drawPlay() {
   const me = uid(), c = st.card, need = E.need(st), q = c.flash && !st.voice ? E.phrase(st, myK()) : E.phrase(st);
-  const them = trio() ? names(st.answering) : duo() ? "vous deux" : tname(st.turn);
+  const them = trio() ? names(st.answering) : duo() ? "Vous deux" : tname(st.turn), mate = st.answering.filter((u) => u !== me), other = mate.length === 1 ? `<b>${name(mate[0])}</b> va` : "les autres vont"; // à deux, on nomme l'autre
   const hint = st.hint ? `<p class="joker">Joker ! ${name(st.hint.u)} ${st.hint.l ? `commence par <b>« ${esc(st.hint.l)} »</b>` : "peut dire la première lettre de son mot"}</p>` : "";
   const rest = st.mode === "teams" && !answering() && st.tm[st.turn].m.includes(me);
   const cj = E.canJoker(st) && mayPlay(), jk = cj ? `<button class="link" data-do="joker">Joker : dire ma 1re lettre (coûte 1 carte)</button>` : "";
@@ -331,7 +331,7 @@ function drawPlay() {
   if (st.voice) {
     const spoke = st.go && net.now() >= st.go, asks = answering() && !st.readers.includes(me);
     info = c.flash && !spoke ? (st.go ? "" : mayJudge() && !asks ? "<b>Lisez la phrase</b>, puis lancez vite le décompte." : "<b>Du tac au tac !</b> Une réponse à chaque GO.")
-      : !st.go ? (st.solo ? (duo() ? "Lisez la phrase dans votre tête, sans rien dire." : `<b>${tname((st.turn + 1) % st.tm.length)} lisent</b> la phrase à voix haute.`) : st.readers.includes(me) ? `<b>Lis la phrase à voix haute</b> ${trio() ? `à ${them}` : `aux ${them.replace(/^Les /, "")}`}.` : answering() ? "Pense à la réponse que les autres vont dire. <b>Chut !</b>" : rest ? "Tu te reposes sur cette carte : ton équipe a un joueur de plus." : `${names(st.readers) || "L'autre équipe"} li${st.readers.length > 1 ? "sent" : "t"} la phrase.`)
+      : !st.go ? (st.solo ? (duo() ? "Lisez la phrase dans votre tête, sans rien dire." : `<b>${tname((st.turn + 1) % st.tm.length)} lisent</b> la phrase à voix haute.`) : st.readers.includes(me) ? `<b>Lis la phrase à voix haute</b> ${trio() ? `à ${them}` : `aux ${them.replace(/^Les /, "")}`}.` : answering() ? `Pense à la réponse que ${other} dire. <b>Chut !</b>` : rest ? "Tu te reposes sur cette carte : ton équipe a un joueur de plus." : `${names(st.readers) || "L'autre équipe"} li${st.readers.length > 1 ? "sent" : "t"} la phrase.`)
       : spoke ? (mayJudge() && !asks ? "Ont-ils tous dit <b>exactement</b> la même chose ?" : "Pareil ? Criez <b>« Chips ! »</b>") : "";
     if (spoke && mayJudge()) h = `<button class="btn yes grow" data-judge="1">${c.flash && st.k < 3 ? "Chips, suivante" : "Chips !"}</button><button class="btn no grow" data-judge="0">Raté</button>`;
     else if (!st.go && (mayPlay() || mayJudge())) h = `<button class="btn grow big" data-do="go">3, 2, 1, GO !</button>${jk}`;
@@ -339,7 +339,7 @@ function drawPlay() {
     k = "v" + h;
   } else {
     const sent = (u) => (u === me ? Math.max(mine.list.length, (st.sealed[u] || []).length) : (st.sealed[u] || []).length), mineOk = answering() && sent(me) >= need && !editing;
-    info = answering() ? (mineOk ? "" : c.flash ? "Vite, la première chose qui vient !" : q.k === "pick" || q.k === "who" ? "Touche la réponse que les autres vont choisir." : "Écris la réponse que les autres vont donner.") : rest ? "Tu te reposes sur cette carte : ton équipe a un joueur de plus." : TELE ? `<b>${them}</b>, répondez sur vos téléphones.` : st.readers.includes(me) && !hasTv() ? `<b>Lis la phrase à voix haute</b> si vous êtes ensemble.` : `${them} réfléchissent…`;
+    info = answering() ? (mineOk ? "" : c.flash ? "Vite, la première chose qui vient !" : q.k === "pick" || q.k === "who" ? `Touche la réponse que ${other} choisir.` : `Écris la réponse que ${other} donner.`) : rest ? "Tu te reposes sur cette carte : ton équipe a un joueur de plus." : TELE ? `<b>${them}</b>, répondez sur vos téléphones.` : st.readers.includes(me) && !hasTv() ? `<b>Lis la phrase à voix haute</b> si vous êtes ensemble.` : `${them} réfléchissent…`;
     if (!answering()) h = talk() || `<span class="grow">Chut, ça réfléchit…</span>`;
     else if (joker) { k = "joker" + st.rid; h = `<form id="joker-form" novalidate><label for="joker-in" class="grow">Ta réponse commence par :</label><input id="joker-in" maxlength="1" autocomplete="off" autocapitalize="characters" class="code"><button class="btn">Annoncer</button></form>`; }
     else if (mineOk) { const left = E.waitingFor(st, { online }).filter((u) => sent(u) < need).length; h = `<span class="grow">${c.flash ? "Tes 4 réponses sont parties." : `Ta réponse : <b>« ${esc(mine.list[0] || "…")} »</b>`}</span>${c.flash || !left ? "" : `<button class="btn ghost small-btn" data-do="edit">Changer</button>`}${talk()}`; }
@@ -355,8 +355,8 @@ const spokeMood = () => (st.go && net.now() >= st.go ? "happy" : st.go ? "wait" 
 
 function drawReveal() {
   const c = st.card, done = rv.done, n = E.stake(st), lost = E.stake({ ...st, ok: false });
-  const v = !done ? `<div class="verdict wait"><b>Alors…</b></div>` : st.ok ? `<div class="verdict ok">${logo()}${duo() ? `<span>${pts(c.v)} de plus</span>` : ""}</div>`
-    : `<div class="verdict ko"><b>Dépareillés !</b><span>${duo() ? (st.lives > 1 ? `Encore ${st.lives - 1} raté${s(st.lives - 1)} possible${s(st.lives - 1)}` : "C'était le dernier raté") : lost ? (trio() ? `${tname(st.turn)} échappe à ${lost} pénalité${s(lost)}` : `${pts(lost)} de perdu${s(lost)}`) : "La carte est perdue"}</span></div>`;
+  const v = !done ? `<div class="verdict wait"><b>Alors…</b></div>` : st.ok ? `<div class="verdict ok">${logo()}${duo() ? `<span>${c.flash && st.lives < E.LIVES ? "1 point, et un raté effacé" : `${pts(c.v)} de plus`}</span>` : ""}</div>`
+    : `<div class="verdict ko"><b>Dépareillés !</b><span>${duo() ? (c.flash ? "C'était un bonus : rien de perdu" : st.lives > 1 ? `Encore ${st.lives - 1} raté${s(st.lives - 1)} possible${s(st.lives - 1)}` : "C'était le dernier raté") : lost ? (trio() ? `${tname(st.turn)} échappe à ${lost} pénalité${s(lost)}` : `${pts(lost)} de perdu${s(lost)}`) : "La carte est perdue"}</span></div>`;
   const mood = !done ? "wait" : st.ok ? "happy" : "alone";
   const row = (l) => `<ul class="thinkers n${st.answering.length}">${l}</ul>`, one = (u) => `<li>${face(u, mood)}<span>${name(u)}</span></li>`;
   const list = st.voice ? row(st.answering.length ? st.answering.map(one).join("") : `<li class="team-heads">${crew(st.turn, mood)}</li>`)
@@ -366,10 +366,12 @@ function drawReveal() {
   if (!done) return drawBar("…", "");
   let h; const judge = mayJudge() && !duo();
   const near = !st.ok && !st.voice && judge && !TELE && st.who.every((u) => st.ans[u][st.good]) ? `<button class="link" data-do="fix">C'est presque pareil : on leur accorde</button>` : st.voice && judge ? `<button class="link" data-do="fix">Erreur de bouton : ${st.ok ? "c'était raté" : "c'était pareil"}</button>` : "";
-  if (!st.ok) h = `<button class="btn grow" data-do="next">${duo() ? (st.lives > 1 ? "Carte suivante" : "Voir le score") : trio() ? "Juge suivant" : "Équipe suivante"}</button>${near}`;
+  const goes = duo() && (st.ok || c.flash || st.lives > 1); // à deux, on choisit la suite : 1, 2 ou 3 points, sauf si une Éclair tombe
+  if (goes) h = st.next.flash ? `<button class="btn dare bonus grow" data-do="${st.ok ? "more" : "next"}">${back(st.next)}<span><b>Carte Éclair</b>un bonus : rien à perdre</span></button>`
+    : `<p class="risk">Et la prochaine carte ?</p><div class="bet three">${[1, 2, 3].map((v) => `<button class="btn dare" data-worth="${v}">${back({ v, sym: v - 1 })}<b>${pts(v)}</b></button>`).join("")}</div>`;
+  else if (!st.ok) h = `<button class="btn grow" data-do="next">${duo() ? "Voir le score" : trio() ? "Juge suivant" : "Équipe suivante"}</button>${near}`;
   else if (mayBet()) {
-    h = duo() ? `<button class="btn grow" data-do="more">Carte suivante</button>`
-      : `<div class="bet"><button class="btn bankit" data-do="bank"><b>${trio() ? "On s'arrête" : "Encaisser"}</b><span>${trio() ? `${n} pénalité${s(n)}` : pts(n)}</span></button><button class="btn dare" data-do="more">${back(st.next)}<span><b>Tenter</b>${st.next.flash ? "une Éclair" : trio() ? `une ${worth(st.next).toLowerCase()}` : pts(st.next.v)}</span></button></div><small class="risk">${trio() ? "Raté ? Le Juge s'en sort sans rien." : `Raté ? Vous perdez ${n > 1 ? `les ${n} points` : "le point"}.`}</small>${near}`;
+    h = `<div class="bet"><button class="btn bankit" data-do="bank"><b>${trio() ? "On s'arrête" : "Encaisser"}</b><span>${trio() ? `${n} pénalité${s(n)}` : pts(n)}</span></button><button class="btn dare" data-do="more">${back(st.next)}<span><b>Tenter</b>${st.next.flash ? "une Éclair" : trio() ? `une ${worth(st.next).toLowerCase()}` : pts(st.next.v)}</span></button></div><small class="risk">${trio() ? "Raté ? Le Juge s'en sort sans rien." : `Raté ? Vous perdez ${n > 1 ? `les ${n} points` : "le point"}.`}</small>${near}`;
   } else h = `<span class="grow">${trio() ? names(st.answering) : tname(st.turn)} hésitent : encaisser, ou tenter la suivante ?</span>${near}`;
   drawBar(h, h);
 }
@@ -377,12 +379,12 @@ function drawReveal() {
 function drawEnd() {
   const sc = st.tm[0].pts, best = endBest;
   const prize = E.awards(st).map((a) => a.id === "twins" ? `<li><span class="two">${a.u.map((u) => face(u, "happy")).join("")}</span><span><b>Les inséparables</b><br>${names(a.u)}, ${a.g} réponses pareilles sur ${a.n}</span></li>`
-    : `<li><span class="two">${a.id === "serie" ? back({ v: Math.min(3, a.n), sym: 0 }) : card1(3)}</span><span><b>${a.id === "serie" ? "La plus belle série" : "Le raté le plus cher"}</b><br>${trio() ? (a.id === "serie" ? `Contre ${tname(a.t)}` : `${tname(a.t)} l'a échappé belle`) : duo() ? "Vous deux" : tname(a.t)}, ${a.id === "serie" ? `${a.n} cartes d'affilée` : `${trio() ? `${a.n} pénalité${s(a.n)}` : pts(a.n)} envolé${trio() ? "e" : ""}${s(a.n)}`}</span></li>`).join("");
+    : `<li><span class="two">${a.id === "serie" ? back({ v: Math.min(3, a.n), sym: 0 }) : card1(3)}</span><span><b>${a.id === "serie" ? "La plus belle série" : "Le raté le plus cher"}</b><br>${trio() ? (a.id === "serie" ? `Contre ${tname(a.t)}` : `${tname(a.t)} l'a échappé belle`) : duo() ? (SOLO ? "Sans faute" : "Vous deux") : tname(a.t)}, ${a.id === "serie" ? `${a.n} cartes d'affilée` : `${trio() ? `${a.n} pénalité${s(a.n)}` : pts(a.n)} envolé${trio() ? "e" : ""}${s(a.n)}`}</span></li>`).join("");
   const wins = st.mode === "teams" && st.games.length > 1 ? st.tm.map((t) => [t.n, st.games.filter((g) => g.mode === "teams" && g.win === t.n).length]) : [];
   const sub = trio() ? `${tname(st.win)} a reçu ${st.tm[st.win].pen} pénalités.` : duo() ? `${RATE.find(([n]) => sc >= n)[1]}${best ? (sc > best ? ` Nouveau record, l'ancien était de ${best}.` : ` Votre record : ${best}.`) : ""}` : st.tm.map((t, i) => `${tname(i)} ${t.pts}`).join(" · ");
   put("#g-main", `<div class="final"><div class="podium"><div class="lineup">${winners()}</div></div><h2>${endTitle()}</h2><p>${sub}</p></div>
   ${prize ? `<ul class="prizes">${prize}</ul>` : ""}${wins.length ? `<div class="tally">${wins.map(([n, w]) => `<span style="--tc:${E.TEAMS[n].c}">${sock(E.TEAMS[n].c, E.TEAMS[n].pat)}${w}</span>`).join("")}<small>parties gagnées</small></div>` : ""}${(st.log || []).length ? `<details class="played"><summary>Revoir les cartes jouées</summary>${pearls()}</details>` : ""}`);
-  const h = isBoss() ? `<button class="btn ghost" data-do="lobby">Équipes</button><button class="btn grow" data-do="again">Rejouer</button>` : `<span class="grow">${name(boss())} peut relancer une partie.</span>`;
+  const h = isBoss() ? `<button class="btn ghost" data-do="lobby">${st.mode === "teams" ? "Équipes" : SOLO ? "Retour" : "Salon"}</button><button class="btn grow" data-do="again">Rejouer</button>` : `<span class="grow">${name(boss())} peut relancer une partie.</span>`;
   drawBar(h, h);
 }
 let endBest = 0;
@@ -416,29 +418,38 @@ function ask(title, text, yes) { // une question du jeu, à la place des fenêtr
 const reply = (v) => { const f = asked; asked = null; if ($("#ask").open) $("#ask").close(); f && f(v); };
 $("#ask").addEventListener("close", () => reply(false));
 function dialog(h) { $("#dlg-in").innerHTML = fr(h); if (!$("#dlg").open) $("#dlg").showModal(); $("#dlg").scrollTop = 0; }
-// Les règles, une image à la fois
+// Les règles, une image à la fois. Elles racontent la partie qu'on va jouer : en équipes, à 3 ou à 2.
 let page = 0;
 function rules(k = 0) {
   const P = (i, mood) => puppet({ ...E.TEAMS[i >> 1], hat: i, mood }), say = (t) => `<b class="bub">${t}</b>`, goal = st && st.opts ? st.opts.goal : 7;
-  const pages = [
-    ["Chips !", `<div class="demo"><div class="front v1 mini"><div class="band cur"><span>Un truc qui colle&nbsp;: <span class="blank"></span></span></div></div><div class="duo"><div>${say("la glu")}${P(0, "happy")}</div><div>${say("la glu")}${P(1, "happy")}</div></div></div>`,
-      `Une phrase à finir. Toute ton équipe doit donner <b>la même réponse</b>, sans se concerter. Ne cherche pas la meilleure&nbsp;: cherche celle des autres.`],
-    ["3, 2, 1, GO !", `<div class="demo"><div class="duo"><div>${say("Un fruit…")}${P(2, "happy")}</div><div>${P(0, "done")}</div><div>${P(1, "done")}</div></div></div>`,
-      `L'équipe suivante <b>lit la phrase</b> à voix haute. Vous réfléchissez en silence. Puis l'écran compte, et à <b>GO</b> vous répondez <b>tous en même temps</b>.<br><small>Ou chacun écrit en secret sur son téléphone&nbsp;: c'est au choix, au salon.</small>`],
-    ["Encaisser ou tenter ?", `<div class="demo"><div class="fil"><svg viewBox="0 0 100 12" preserveAspectRatio="none"><path d="M0 1Q50 13 100 1" fill="none" stroke="#22203A" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><i class="mc v1">1</i><i class="mc v2">2</i><b class="tag pot">3 points en jeu</b></div><div class="bet"><span class="btn bankit"><b>Encaisser</b></span><span class="btn dare"><b>Tenter</b></span></div></div>`,
-      `<b>Chips&nbsp;?</b> La carte pend au fil à linge. Encaissez les points, ou tentez la carte suivante.<br><b>Raté&nbsp;?</b> Tout ce qui pend au fil tombe, et c'est à l'équipe suivante.`],
-    [`Premiers à ${goal} points`, `<div class="demo"><div class="cards">${back({ v: 1, sym: 0 })}${back({ v: 2, sym: 1 })}${back({ v: 3, sym: 2 })}${back({ v: 1, flash: true, sym: 0 })}</div></div>`,
-      `Une carte vaut <b>1, 2 ou 3 points</b>&nbsp;: plus c'est dur de tomber d'accord, plus ça rapporte.<br><b>Éclair</b>&nbsp;: quatre phrases d'affilée, à toute vitesse, sans une seule faute.`],
-  ];
-  page = Math.max(0, Math.min(pages.length - 1, k)); const [t, d, x] = pages[page], last = page === pages.length - 1;
+  const n = st && !SOLO ? E.seated(st, online).length : 0, M = st && st.phase !== "lobby" ? st.mode : n === 2 ? "duo" : n === 3 ? "trio" : "teams", mixed = !st || (SOLO && st.phase === "lobby"); // mixed : on ne sait pas encore combien ils seront
+  const fil = `<div class="fil"><svg viewBox="0 0 100 12" preserveAspectRatio="none"><path d="M0 1Q50 13 100 1" fill="none" stroke="#22203A" stroke-width="3" vector-effect="non-scaling-stroke"/></svg><i class="mc v1">${M === "trio" ? "" : 1}</i><i class="mc v2">${M === "trio" ? "" : 2}</i><b class="tag pot">${M === "trio" ? "2 pénalités" : "3 points"} en jeu</b></div>`;
+  const cards = (flash) => `<div class="demo"><div class="cards">${back({ v: 1, sym: 0 })}${back({ v: 2, sym: 1 })}${back({ v: 3, sym: 2 })}${flash ? back({ v: 1, flash: true, sym: 0 }) : ""}</div></div>`;
+  const quiet = `Vous réfléchissez en silence. Puis l'écran compte, et à <b>GO</b> vous répondez <b>en même temps</b>.`, write = `<br><small>Ou chacun écrit en secret sur son téléphone&nbsp;: c'est au choix, au salon.</small>`;
+  const pages = [["Chips !", `<div class="demo"><div class="front v1 mini"><div class="band cur"><span>Un truc qui colle&nbsp;: <span class="blank"></span></span></div></div><div class="duo"><div>${say("la glu")}${P(0, "happy")}</div><div>${say("la glu")}${P(1, "happy")}</div></div></div>`,
+    `Une phrase à finir. ${M === "duo" ? "Vous devez donner tous les deux" : M === "trio" ? "Deux joueurs doivent donner" : "Toute ton équipe doit donner"} <b>la même réponse</b>, sans se concerter. Ne cherche pas la meilleure&nbsp;: cherche celle de${M === "teams" ? "s autres" : " l'autre"}.`],
+    ...(M === "duo" ? [
+      ["3, 2, 1, GO !", `<div class="demo"><div class="duo"><div>${P(0, "done")}</div><div>${P(1, "done")}</div></div></div>`, `Lisez la phrase dans votre tête. ${quiet}${write}`],
+      ["Quelle carte ensuite ?", cards(), `Avant chaque carte, vous choisissez&nbsp;: <b>1, 2 ou 3 points</b>. Plus elle rapporte, plus c'est dur de tomber d'accord.`],
+      [`${E.LIVES} ratés, et c'est fini`, `<div class="demo"><div class="cards">${back({ v: 1, flash: true, sym: 0 })}</div></div>`, `Faites le plus de points possible avant ${E.LIVES} ratés.<br><b>Éclair</b>&nbsp;: quatre phrases d'affilée, à toute vitesse. C'est un bonus&nbsp;: réussie, elle efface un raté&nbsp;; ratée, vous ne perdez rien.`],
+    ] : M === "trio" ? [
+      ["Le Juge", `<div class="demo"><div class="duo"><div>${say("Un fruit…")}${P(2, "happy")}</div><div>${P(0, "done")}</div><div>${P(1, "done")}</div></div></div>`, `Chacun son tour est le <b>Juge</b>&nbsp;: il lit la phrase aux deux autres. ${quiet.replace("Vous réfléchissez", "Ils réfléchissent").replace("vous répondez", "ils répondent")}${write}`],
+      ["S'arrêter ou tenter ?", `<div class="demo">${fil}<div class="bet"><span class="btn bankit"><b>On s'arrête</b></span><span class="btn dare"><b>Tenter</b></span></div></div>`, `<b>Chips&nbsp;?</b> Une pénalité pend au fil, pour le Juge. Les deux autres s'arrêtent là, ou tentent une carte de plus.<br><b>Raté&nbsp;?</b> Tout tombe, le Juge s'en sort sans rien, et c'est au suivant.`],
+      [`${E.PENALTIES} pénalités, et c'est perdu`, cards(true), `Le premier qui a <b>${E.PENALTIES} pénalités</b> a perdu, les deux autres gagnent. Les cartes sont faciles, moyennes ou corsées.<br><b>Éclair</b>&nbsp;: quatre phrases d'affilée, à toute vitesse, sans une seule faute.`],
+    ] : [
+      ["3, 2, 1, GO !", `<div class="demo"><div class="duo"><div>${say("Un fruit…")}${P(2, "happy")}</div><div>${P(0, "done")}</div><div>${P(1, "done")}</div></div></div>`, `L'équipe suivante <b>lit la phrase</b> à voix haute. ${quiet}${SOLO ? "" : write}`],
+      ["Encaisser ou tenter ?", `<div class="demo">${fil}<div class="bet"><span class="btn bankit"><b>Encaisser</b></span><span class="btn dare"><b>Tenter</b></span></div></div>`, `<b>Chips&nbsp;?</b> La carte pend au fil à linge. Encaissez les points, ou tentez la carte suivante.<br><b>Raté&nbsp;?</b> Tout ce qui pend au fil tombe, et c'est à l'équipe suivante.`],
+      [`Premiers à ${goal} points`, cards(true), `Une carte vaut <b>1, 2 ou 3 points</b>&nbsp;: plus c'est dur de tomber d'accord, plus ça rapporte.<br><b>Éclair</b>&nbsp;: quatre phrases d'affilée, à toute vitesse, sans une seule faute.`],
+    ])];
+  page = Math.max(0, Math.min(pages.length - 1, k)); const [t, d, x] = pages[page], last = page === pages.length - 1, teams = M === "teams";
   dialog(`<div class="pg">${d}<h2>${t}</h2><p>${x}</p></div>
   ${last ? `<details class="more"><summary>Les petits détails</summary><div class="stack">
-  <p><b>Le joker&nbsp;:</b> rendez une carte déjà encaissée, et l'un de vous dit la première lettre de son mot. Interdit sur les choix et les chiffres.</p>
+  ${teams ? `<p><b>Le joker&nbsp;:</b> rendez une carte déjà encaissée, et l'un de vous dit la première lettre de son mot. Interdit sur les choix et les chiffres.</p>` : ""}
   <p><b>La parlote&nbsp;:</b> « Facile ! » ou « Vide ta tête », c'est permis. Un indice, non.</p>
-  <p><b>Équipes inégales&nbsp;:</b> dans la plus nombreuse, un joueur se repose à chaque carte.</p>
-  <p><b>À 3&nbsp;:</b> le Juge lit la phrase aux deux autres. S'ils disent pareil, il prend une pénalité. À ${E.PENALTIES}, il a perdu.</p>
-  <p><b>À 2&nbsp;:</b> vous jouez ensemble, le plus de points possible avant ${E.LIVES} ratés.</p>
-  <p><b>En écrivant&nbsp;:</b> les majuscules, les accents, « le » ou « un », le pluriel et les petites fautes ne comptent pas.</p></div></details>` : ""}
+  ${teams && !SOLO ? `<p><b>Équipes inégales&nbsp;:</b> dans la plus nombreuse, un joueur se repose à chaque carte.</p>` : ""}
+  ${mixed && !SOLO ? `<p><b>À 3&nbsp;:</b> le Juge lit la phrase aux deux autres. S'ils disent pareil, il prend une pénalité. À ${E.PENALTIES}, il a perdu.</p>` : ""}
+  ${mixed ? `<p><b>À 2${SOLO ? " ou 3" : ""}&nbsp;:</b> vous jouez ensemble, le plus de points possible avant ${E.LIVES} ratés. Vous choisissez la valeur de chaque carte.</p>` : ""}
+  ${SOLO ? "" : `<p><b>En écrivant&nbsp;:</b> les majuscules, les accents, « le » ou « un », le pluriel et les petites fautes ne comptent pas.</p>`}</div></details>` : ""}
   <div class="pied"><div class="dots" aria-label="Page ${page + 1} sur ${pages.length}">${pages.map((_, i) => `<i class="${i === page ? "on" : ""}"></i>`).join("")}</div>
   <div class="row two-btn">${page ? `<button class="btn ghost" data-page="${page - 1}">Retour</button>` : `<button class="btn ghost" data-do="close">Fermer</button>`}${last ? `<button class="btn grow" data-do="close">C'est compris</button>` : `<button class="btn grow" data-page="${page + 1}">Suivant</button>`}</div></div>`);
 }
@@ -447,7 +458,7 @@ function menu() {
   dialog(`<h2>${SOLO ? "Pause" : `Partie ${esc(code)}`}</h2>${teams}
   <button class="btn" data-do="close">Reprendre</button>${TELE ? "" : `<button class="btn ghost" data-do="share">Inviter des amis</button>`}<button class="btn ghost" data-do="rules">Comment on joue ?</button>
   <button class="btn ghost" data-do="mute">${isMuted() ? "Remettre le son" : "Couper le son"}</button>${TELE ? `<button class="btn ghost" data-do="music">${isMusic() ? "Couper la musique" : "Remettre la musique"}</button>` : `${hasTv() ? "" : `<button class="btn ghost" data-do="tvhelp">Ajouter une télé ou une tablette</button>`}`}
-  ${isBoss() && st.phase !== "lobby" ? `<button class="btn ghost" data-do="lobby">Arrêter et revenir au salon</button>` : ""}<button class="btn ghost" data-do="quit">Quitter la partie</button>${(st.log || []).length ? `<details class="played"><summary>Les cartes déjà jouées</summary>${pearls()}</details>` : ""}`);
+  ${isBoss() && st.phase !== "lobby" ? `<button class="btn ghost" data-do="lobby">${SOLO ? "Arrêter cette partie" : "Arrêter et revenir au salon"}</button>` : ""}<button class="btn ghost" data-do="quit">Quitter la partie</button>${(st.log || []).length ? `<details class="played"><summary>Les cartes déjà jouées</summary>${pearls()}</details>` : ""}`);
 }
 const TVGAIN = "<b>C'est facultatif : le jeu est le même sans.</b> Avec, tout le monde voit les cartes et les scores en grand, et c'est elle qui fait les sons et la musique.";
 function tvhome() { // à l'accueil : à quoi sert la télé, avant de changer cet appareil en grand écran
@@ -506,6 +517,7 @@ document.addEventListener("click", (e) => {
   else if (d.seat) { play("tap"); act("seat", { team: +d.seat }); }
   else if (d.solo) act("start", { solo: +d.solo });
   else if (d.choose) { play("tap"); move("choose", { i: +d.choose }); }
+  else if (d.worth) { play("tap"); move(st.ok ? "more" : "next", { v: +d.worth }); }
   else if (d.judge) { if (!pending) { judgeAt = Date.now(); move("judge", { ok: d.judge === "1", k: st.k }); } }
   else if (d.ans) answer(d.ans);
   else if (d.say) { if (!pending && Date.now() - sayAt > 1200) { sayAt = Date.now(); act("say", { e: +d.say }); } }

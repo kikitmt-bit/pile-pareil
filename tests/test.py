@@ -1,13 +1,13 @@
 """Teste tout dans Chrome, sans toucher à Firebase. Captures dans tests/captures/.
 Usage : python tests/test.py             (toutes les parties, trois à la fois)
-        python tests/test.py voix tele   (seulement celles-là : moteur, ecrit, voix, reprise, tele, solo, trio, duo, bots)"""
+        python tests/test.py voix tele   (seulement celles-là : moteur, ecrit, voix, reprise, tele, solo, ensemble, trio, duo, bots)"""
 import functools, http.server, os, subprocess, sys, threading, time
 from pathlib import Path
 
 sys.stdout.reconfigure(encoding="utf-8")
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "tests" / "captures"; OUT.mkdir(exist_ok=True)
-PARTS = ["tele", "ecrit", "voix", "reprise", "moteur", "trio", "solo", "bots", "duo"]  # les plus longues d'abord
+PARTS = ["tele", "solo", "ecrit", "voix", "reprise", "duo", "ensemble", "moteur", "trio", "bots"]  # les plus longues d'abord
 
 if len(sys.argv) != 2:  # chaque partie dans son propre processus, trois à la fois (au-delà, 8 Go de mémoire ne suivent plus)
     from concurrent.futures import ThreadPoolExecutor
@@ -80,7 +80,11 @@ ENGINE = r"""async () => {
         }
         ok(st.phase === 'reveal' && st.ok === good, 'verdict ' + st.ok + good); continue;
       }
-      if (st.mode === 'duo') { const p = st.tm[0].pts, l = st.lives, v = st.card.v; if (st.ok) { ok(!mv(P(), { t: 'bank' }), 'encaisser à 2'); mv(P(), { t: 'more' }); ok(st.tm[0].pts === p + v, 'points à 2'); } else { mv(P(), { t: 'next' }); ok(st.lives === l - 1, 'vie perdue'); } continue; }
+      if (st.mode === 'duo') { // à 2 : on choisit la valeur de la suivante, l'Éclair est un bonus, jamais de choix fermé ni de « Qui ici »
+        const p = st.tm[0].pts, l = st.lives, v = st.card.v, fl = st.card.flash, want = 1 + Math.floor(R() * 3), was = st.next, used = st.used.length;
+        ok(!['who', 'pick'].includes(E.phrase(st, 0).k), 'question fermée à 2 : ' + st.card.list[0]); ok(st.card.list.length !== 3, 'trois phrases à 2');
+        if (st.ok) { ok(!mv(P(), { t: 'bank' }), 'encaisser à 2'); mv(P(), { t: 'more', v: want }); ok(st.tm[0].pts === p + v, 'points à 2'); ok(st.lives === (fl ? Math.min(E.LIVES, l + 1) : l), 'raté rendu par une Éclair'); } else { mv(P(), { t: 'next', v: want }); ok(st.lives === (fl ? l : l - 1), 'vie perdue'); }
+        if (st.phase !== 'end') ok(was.flash ? st.card === was : st.card.v === want && !st.card.flash, 'valeur choisie à 2'); continue; }
       const t = st.tm[st.turn], turn = st.turn;
       if (!st.ok && R() < 0.15) { const s = E.stake({ ...st, ok: true }); ok(mv(J(), { t: 'fix' }) && st.ok && E.stake(st) === s, 'réponse accordée'); stat.accordé++; continue; }
       if (!st.ok) { const p = t.pts, q = t.pen; ok(!mv(P(), { t: 'bank' }), 'encaisser un raté'); ok(mv(J(), { t: 'next' }), 'suivant'); ok(t.pts === p && t.pen === q && st.turn !== turn && !st.won.length, 'raté : rien gagné'); continue; }
@@ -108,7 +112,7 @@ ENGINE = r"""async () => {
 
 # On choisit les cartes qui sortent : [hasard de la carte, symbole, phrases…]. Une carte est toujours tirée un coup d'avance.
 # Au lancement : partie, équipe, numéro, carte, suivante. Ensuite : numéro, suivante.
-TXT1, TXT2, PICK1, WHO2, NUM3 = [0.1, 0, 0.7], [0.5, 0.4, 0.6], [0.1, 0.4, 0.15], [0.5, 0.7, 0.05], [0.7, 0, 0.1]
+TXT1, TXT2, PICK1, WHO2, NUM3 = [0.1, 0, 0.7], [0.5, 0.4, 0.6], [0.1, 0.4, 0.97], [0.5, 0.7, 0.05], [0.7, 0, 0.1]
 FLASH = [0.95, 0.7, 0.2, 0.3, 0.4, 0.5]
 RIG = "l => { window.__q = l; window.__rand = () => (window.__q.length ? window.__q.shift() : Math.random()); }"
 CARD = "[document.querySelector('#g-card [data-rid]')?.dataset.rid, document.body.dataset.phase].join()"
@@ -187,7 +191,7 @@ with sync_playwright() as p:
         for n, wd, h in [("petit", 320, 568), ("couche", 667, 375), ("grand", 1280, 800)]: q = w[0]; calm(q); q.set_viewport_size({"width": wd, "height": h}); shot(q, "14-" + n); fits(q, n)
 
     if PART == "trio":
-        c, code, P = table(["Alice", "Bruno", "Chloé"]); a = P["Alice"]; shot(a, "15-salon-trio"); a.click("[data-voice=false]"); a.wait_for_selector("[data-voice=false][aria-pressed=true]"); a.click("[data-do=start]"); n = 0
+        c, code, P = table(["Alice", "Bruno", "Chloé"]); a = P["Alice"]; shot(a, "15-salon-trio"); assert a.is_hidden("#f-goal"); a.click("#lobby [data-do=rules]"); a.click("[data-page='1']"); shot(a, "15-regles-trio"); a.click("[data-page='2']"); a.wait_for_timeout(200); a.click("[data-page='3']"); assert "pénalités" in a.inner_text("#dlg-in") and "Encaisse" not in a.inner_text("#dlg-in"); shot(a, "15-regles-trio-fin"); a.click("#dlg .btn.grow"); a.click("[data-voice=false]"); a.wait_for_selector("[data-voice=false][aria-pressed=true]"); a.click("[data-do=start]"); n = 0
         while not a.locator("body[data-phase=end]").count():
             w, r = split(P); assert len(w) == 2 and len(r) == 1; k = 4 if state(a, code)["card"].get("flash") else 1; n += 1; good = n % 4 != 3
             for i, q in enumerate(w): [write(q, "x1") if j < k - 1 or good or i == 0 else write(q, "autre") for j in range(k)]
@@ -199,12 +203,16 @@ with sync_playwright() as p:
         shot(a, "15-trio-fin"); assert "gagnent" in a.inner_text("#g-main h2"); print(f"à 3 avec le Juge : partie finie en {n} cartes")
 
     if PART == "duo":
-        c, code, P = table(["Alice", "Bruno"]); a, b = P.values(); shot(a, "16-salon-duo"); a.click("[data-voice=false]"); a.wait_for_selector("[data-voice=false][aria-pressed=true]"); a.click("[data-do=start]"); n = 0
+        c, code, P = table(["Alice", "Bruno"]); a, b = P.values(); shot(a, "16-salon-duo"); a.click("[data-voice=false]"); a.wait_for_selector("[data-voice=false][aria-pressed=true]"); assert a.is_hidden("#f-goal") and not a.locator("[data-opt=choose]").count(), "à 2, pas de réglage d'équipes"
+        a.click("#lobby [data-do=rules]"); [a.click(f"[data-page='{i}']") or a.wait_for_timeout(200) for i in (1, 2)]; assert "1, 2 ou 3 points" in a.inner_text("#dlg-in") and "équipe" not in a.inner_text("#dlg-in"); shot(a, "16-regles-duo"); a.click("[data-page='3']"); shot(a, "16-regles-duo-fin"); a.click("#dlg .btn.grow"); a.click("[data-do=start]"); n, reste, vus = 0, 5, set()
         while not a.locator("body[data-phase=end]").count():
             split(P); k = 4 if state(a, code)["card"].get("flash") else 1; n += 1; good = n % 3 != 0
             for i, q in enumerate((a, b)): [write(q, "x1") if j < k - 1 or good or i == 0 else write(q, "autre") for j in range(k)]
-            a.wait_for_selector(".verdict"); a.click("[data-do=more]" if good else "[data-do=next]"); a.wait_for_function("document.body.dataset.phase === 'end' || !document.querySelector('.verdict')"); assert n < 40
-        shot(a, "16-duo-fin"); assert n == 9 and "point" in a.inner_text("#g-main h2"); print("à 2, ensemble, trois ratés : ok")
+            a.wait_for_selector(".verdict"); reste = min(5, reste + 1) if good and k == 4 else reste - (not good and k == 1); v = 1 + n % 3; w = a.locator(f"[data-worth='{v}']"); f = "eclair" if a.locator(".btn.bonus").count() else "choix" if w.count() else "dernier"
+            if (f, good) not in vus: vus.add((f, good)); shot(a, f"16-duo-{f}-{'ok' if good else 'ko'}"); fits(a, "duo"); inview(a, "#g-bar .btn", "la suite à 2")
+            w.click() if w.count() else a.click("#g-bar .btn"); a.wait_for_function("document.body.dataset.phase === 'end' || !document.querySelector('.verdict')"); assert n < 60
+            if f == "choix": s = state(a, code)["card"]; assert s["v"] == v and not s.get("flash"), "la carte choisie doit sortir"
+        shot(a, "16-duo-fin"); assert reste == 0 and "point" in a.inner_text("#g-main h2") and a.inner_text("#g-bar [data-do=lobby]") == "Salon", reste; print(f"à 2, ensemble, cinq ratés, {n} cartes choisies : ok")
 
     if PART == "reprise":
         c, code, P = table(["Alice", "Bruno", "Chloé", "David"]); a, b, d = P["Alice"], P["Bruno"], P["David"]; a.click("[data-voice=false]"); a.wait_for_selector("[data-voice=false][aria-pressed=true]"); a.evaluate(RIG, [0.3, 0.4, 0.5, *TXT1, *TXT2]); a.click("[data-do=start]"); split(P)
@@ -224,18 +232,18 @@ with sync_playwright() as p:
             s.wait_for_timeout(120)
         assert s.locator("body[data-phase=end]").count(), "la partie avec les robots ne finit pas"; print(f"seul avec des robots : partie finie en {time.time() - t0:.0f} s, {n} réponses")
 
-    if PART == "solo":  # un seul écran, sans téléphone
-        for lab, wd, h, eq in [("tablette", 1180, 820, 3), ("telephone", 375, 667, 2)]:
+    if PART in ("solo", "ensemble"):  # un seul écran, sans téléphone
+        for lab, wd, h, eq in [("tablette", 1180, 820, 3), ("telephone", 375, 667, 2)] if PART == "solo" else [("ensemble", 375, 667, 1)]:
             t = ctx(wd, h, 1).new_page(); t.set_default_timeout(12000); t.on("pageerror", lambda e: errors.append(str(e))); t.on("dialog", lambda d: d.accept()); t.goto(URL + "?solo&rapide"); t.wait_for_selector("[data-solo]"); shot(t, f"18-solo-{lab}"); fits(t, lab)
             t.evaluate(RIG, [0.3, 0.4, *TXT1, *FLASH]); t.click(f"[data-solo='{eq}']"); t.wait_for_selector(".front"); calm(t); n = 0; shot(t, f"18-jeu-{lab}"); fits(t, "jeu " + lab); inview(t, "[data-do=go]", "3, 2, 1")
             while not t.locator("body[data-phase=end]").count():
-                n += 1; assert n < 120; good = n % 4 != 0; t.wait_for_selector("[data-do=go], [data-judge]")
+                n += 1; assert n < 120; good = n % 4 != 0 if eq > 1 else n % 3 == 1; t.wait_for_selector("[data-do=go], [data-judge]")
                 fl = t.locator(".front.vf").count(); fl and n == 2 and shot(t, f"18-eclair-{lab}")
                 for i in range(4 if fl and good else 1):
                     if fl: t.wait_for_function(f"document.querySelectorAll('.vf .band:not(.hid)').length === {i + 1}")
-                    t.wait_for_selector("[data-do=go]"); t.wait_for_timeout(400 if i else 0); t.click("[data-do=go]"); n == 1 and (t.wait_for_selector("#count.n3"), shot(t, f"18-trois-{lab}"), t.wait_for_selector("#count.n0"), shot(t, f"18-go-{lab}")); t.evaluate("() => { window.__n ??= Date.now; const d = window.__n; window.__o = (window.__o || 0) + 4000; Date.now = () => d.call(Date) + window.__o; }")
+                    t.wait_for_selector("[data-do=go]"); t.wait_for_timeout(400 if i else 0); t.click("[data-do=go]"); n == 1 and (t.wait_for_selector("#count.n3"), shot(t, f"18-trois-{lab}"), t.wait_for_selector("#count.n0", state="attached"), shot(t, f"18-go-{lab}")); t.evaluate("() => { window.__n ??= Date.now; const d = window.__n; window.__o = (window.__o || 0) + 4000; Date.now = () => d.call(Date) + window.__o; }")
                     t.wait_for_selector("[data-judge]"); t.click(f"[data-judge='{int(good)}']")
-                t.wait_for_selector(".verdict"); inview(t, "#g-bar .btn", "boutons"); t.click("[data-do=bank]" if good and n % 3 else "[data-do=more]" if good else "[data-do=next]"); t.wait_for_function("document.body.dataset.phase === 'end' || !document.querySelector('.verdict')")
+                t.wait_for_selector(".verdict"); inview(t, "#g-bar .btn", "boutons"); n < 3 and eq == 1 and shot(t, f"18-suite-{n}"); t.click("#g-bar .btn" if eq == 1 else "[data-do=bank]" if good and n % 3 else "[data-do=more]" if good else "[data-do=next]"); t.wait_for_function("document.body.dataset.phase === 'end' || !document.querySelector('.verdict')")
             shot(t, f"18-fin-{lab}"); inview(t, "#g-bar [data-do=again]", "Rejouer"); t.click("#g-bar [data-do=again]"); t.wait_for_selector("[data-do=go], [data-judge]"); t.reload(); t.wait_for_selector("[data-do=go], [data-judge]"); t.click("[data-do=menu]"); t.click("#dlg [data-do=quit]"); t.click("#ask [data-do=no]"); assert t.is_hidden("#ask") and t.is_visible("#game"); t.click("#dlg [data-do=quit]"); t.click("#ask [data-do=yes]"); t.wait_for_selector("#home:not([hidden])"); print(f"sans téléphone sur {lab} : partie finie en {n} cartes, revanche, page rechargée : ok"); t.context.close()
 
     if PART == "tele":

@@ -4,11 +4,11 @@
 // la même réponse : à voix haute, au GO d'un « 3, 2, 1, GO », ou en l'écrivant chacun sur son téléphone. Tous pareil : la carte est
 // gagnée, et l'équipe encaisse ou tente la suivante (dont on voit déjà la valeur). Raté : elle perd les cartes du tour.
 // Première équipe à 7 points. À 3 : un Juge lit, et prend une pénalité quand les deux autres disent pareil ; 5 et il perd.
-// À 2 : ensemble, le plus de points possible avant trois ratés. Sans téléphone (solo) : un seul écran pour tout le monde.
+// À 2 : ensemble, le plus de points possible avant cinq ratés ; on choisit la valeur de chaque carte, et l'Éclair est un bonus qui rend un raté. Sans téléphone (solo) : un seul écran pour tout le monde.
 import { PACKS } from "./prompts.js";
 
 export const GAME = "pile-pareil", VERSION = 3;
-export const MAX = 12, TEAM_MAX = 4, PENALTIES = 5, LIVES = 3, FLASH_S = 45;
+export const MAX = 12, TEAM_MAX = 4, PENALTIES = 5, LIVES = 5, FLASH_S = 45;
 // « 3, 2, 1, GO » : un temps bien régulier, plus rapide pour une Éclair. LEAD laisse à l'ordre le temps d'arriver sur tous les écrans.
 const LEAD = 350;
 export const beat = (st) => (st.card.flash ? 600 : 900);
@@ -129,9 +129,10 @@ function pack(st, name) {
   const o = st.opts;
   if (name === "custom") return o.custom || [];
   let l = PACKS[name];
+  if (name === "n1") l = [...l, ...PACKS.debat];
   if (name === "n2" && o.piment && !o.kids) l = [...l, ...PACKS.piment, ...PACKS.piment]; // deux fois : pour qu'on en voie
   if (o.kids) l = l.filter((p) => p[0] !== "^");
-  if (st.solo) l = l.filter((p) => p[0] !== "@" || !st.duo); // tout le monde est là, « Qui ici… » marche aussi sans téléphone
+  if (st.mode === "duo") l = l.filter((p) => !["who", "pick"].includes(parse(p).k)); // à deux, un choix entre deux réponses se joue à pile ou face
   return l;
 }
 function drawFrom(st, rand, name, avoid = []) {
@@ -142,12 +143,12 @@ function drawFrom(st, rand, name, avoid = []) {
 }
 const see = (st, p) => { if (!seen(st, p)) st.used = (st.used + mark(p)).slice(-2400); };
 // Une carte est tirée un coup d'avance : on voit donc le dos de la suivante (sa valeur) avant de décider de tenter.
-function drawCard(st, rand, first) {
-  const r = rand(), v = first || r < 0.36 ? 1 : r < 0.66 ? 2 : r < 0.84 ? 3 : 0, sym = Math.floor(rand() * 3), list = [];
+function drawCard(st, rand, want) {
+  const r = rand(), v = want || (r < 0.36 ? 1 : r < 0.66 ? 2 : r < 0.84 ? 3 : 0), sym = Math.floor(rand() * 3), list = [];
   if (!v) { while (list.length < 4) { const p = drawFrom(st, rand, "flash", list); list.push(p); see(st, p); } return { v: 1, flash: true, sym, list }; }
-  const mine = (st.opts.custom || []).filter((p) => !seen(st, p)).length;
-  for (let i = 0; i < (st.opts.choose ? 3 : 1); i++) list.push(v === 2 && mine > i && rand() < 0.5 ? drawFrom(st, rand, "custom", list) : drawFrom(st, rand, "n" + v, list));
-  if (!st.opts.choose) see(st, list[0]);
+  const mine = (st.opts.custom || []).filter((p) => !seen(st, p)).length, three = st.opts.choose && st.mode !== "duo"; // à deux, personne en face pour choisir la pire
+  for (let i = 0; i < (three ? 3 : 1); i++) list.push(v === 2 && mine > i && rand() < 0.5 ? drawFrom(st, rand, "custom", list) : drawFrom(st, rand, "n" + v, list));
+  if (!three) see(st, list[0]);
   return { v, sym, list, pick: 0 };
 }
 export const need = (st) => (st.card.flash ? 4 : 1);
@@ -173,7 +174,7 @@ function newTurn(st, env) { st.won = []; newCard(st, env); }
 function newCard(st, env) {
   roles(st);
   Object.assign(st, { sealed: {}, ans: null, ok: null, good: 0, grant: [], hint: null, go: 0, k: 0, deadline: 0, rid: Math.floor(env.rand() * 1e9).toString(36) });
-  st.card = st.next || drawCard(st, env.rand, true);
+  st.card = st.next || drawCard(st, env.rand, 1);
   st.next = drawCard(st, env.rand);
   if (st.card.list.length === 3) { st.phase = "choose"; return; }
   play(st, env);
@@ -200,6 +201,12 @@ function reveal(st, env) {
   st.ans = Object.fromEntries(st.answering.map((u) => [u, (st.sealed[u] || []).map(unseal)]));
   st.who = w.length > 1 ? w : st.answering; st.sealed = {}; st.good = matches(st);
   verdict(st, st.good === need(st));
+}
+// À deux, pas d'adversaire à narguer : on choisit la valeur de la carte suivante (sauf quand c'est une Éclair, un bonus tombé du ciel).
+function pickNext(st, env, v) {
+  if (![1, 2, 3].includes(v) || st.next.flash || st.next.v === v) return;
+  if (st.used.endsWith(mark(st.next.list[0]))) st.used = st.used.slice(0, -3); // la phrase écartée n'a pas été vue
+  st.next = drawCard(st, env.rand, v);
 }
 function passTurn(st, env) { st.turn = (st.turn + 1) % st.tm.length; newTurn(st, env); }
 function finish(st, i) {
@@ -318,13 +325,13 @@ export function apply(st, env, uid, a) {
     }
     case "more": // tenter la carte suivante
       if (st.phase !== "reveal" || !now || !st.ok || !mayBet) return false;
-      if (st.mode === "duo") { const t = st.tm[0]; t.cards.push(st.card.v); t.pts = sum(t.cards); st.won.push(st.card.v); t.best = Math.max(t.best, st.won.length); }
+      if (st.mode === "duo") { const t = st.tm[0]; t.cards.push(st.card.v); t.pts = sum(t.cards); st.won.push(st.card.v); t.best = Math.max(t.best, st.won.length); if (st.card.flash) st.lives = Math.min(LIVES, st.lives + 1); pickNext(st, env, a.v); }
       else st.won.push(st.card.v);
       newCard(st, env);
       return true;
     case "next": // carte ratée
       if (st.phase !== "reveal" || !now || st.ok || !(mayPlay || mayJudge || boss)) return false;
-      if (st.mode === "duo") { st.lives--; st.won = []; if (st.lives <= 0) return finish(st, 0), true; newCard(st, env); return true; }
+      if (st.mode === "duo") { if (!st.card.flash) st.lives--; st.won = []; if (st.lives <= 0) return finish(st, 0), true; pickNext(st, env, a.v); newCard(st, env); return true; }
       if (st.won.length && stake(st) > (st.miss ? st.miss.n : 0)) st.miss = { t: st.turn, n: stake(st) };
       passTurn(st, env);
       return true;
